@@ -38,8 +38,8 @@ FEE_UPDATE_FRACTION = U256(17)
 def fake_exponential(numerator: U256) -> U256:
     """Compute the contract fee with the bytecode's word arithmetic."""
     accumulator: U256 = FEE_UPDATE_FRACTION
-    output: U256 = U256(0)
-    index: U256 = U256(1)
+    output = U256(0)
+    index = U256(1)
     while accumulator:
         output = output.wrapping_add(accumulator)
         denominator: U256 = FEE_UPDATE_FRACTION.wrapping_mul(index)
@@ -100,9 +100,9 @@ def dequeue(
             )
         )
         caller: bytes = word(read_storage(evm, slot))[-20:]
+        # Rebuild stored words, trimming padding to the logical payload size.
         payload: bytes = b"".join(
             word(read_storage(evm, slot.wrapping_add(U256(offset))))
-            # Pad the final storage word without extending the logical payload.
             for offset in range(1, slots_per_request)
         )[:payload_size]
         records.append(caller + payload)

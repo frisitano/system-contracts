@@ -32,14 +32,14 @@ HISTORY_SERVE_WINDOW = 8191
 def get_block_hash(evm: Evm) -> bytes:
     """Return a retained historical hash, rejecting current/future blocks."""
     require(len(evm.message.data) == 32, "input must be 32 bytes")
-    number: U256 = U256(calldata_word(evm.message.data))
-    current: U256 = U256(evm.message.block_env.number)
+    number = U256(calldata_word(evm.message.data))
+    current = U256(evm.message.block_env.number)
     require(number < current, "current or future block")
     require(current - number <= U256(HISTORY_SERVE_WINDOW), "outside history")
 
     # Range validation precedes ring lookup; unpopulated slots still read zero.
     index: U256 = number % U256(HISTORY_SERVE_WINDOW)
-    block_hash: Bytes32 = Bytes32(word(read_storage(evm, index)))
+    block_hash = Bytes32(word(read_storage(evm, index)))
     return block_hash
 
 

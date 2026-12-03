@@ -75,7 +75,7 @@ def _layer_root(
     ends: list[bytes] = []
     for index, digit in enumerate(digits):
         offset: int = 16 + index * 16
-        value: XmssHash = XmssHash(signature[offset : offset + 16])
+        value = XmssHash(signature[offset : offset + 16])
         for step in range(digit, 3):
             value = _hash(
                 _address(parameter, layer, key, 1, step=step)
@@ -91,7 +91,7 @@ def _layer_root(
     position: int = key
     for level in range(1, TREE_HEIGHT + 1):
         offset = 944 + (level - 1) * 16
-        sibling: XmssHash = XmssHash(signature[offset : offset + 16])
+        sibling = XmssHash(signature[offset : offset + 16])
         children: bytes = sibling + node if position & 1 else node + sibling
         position >>= 1
         node = _hash(
@@ -110,8 +110,8 @@ def verify(public_key: bytes, message: bytes, signature: bytes) -> bool:
         return False
 
     # Split the trusted public key into its root and public hash parameter.
-    expected_root: XmssHash = XmssHash(public_key[:16])
-    parameter: XmssHash = XmssHash(public_key[16:])
+    expected_root = XmssHash(public_key[:16])
+    parameter = XmssHash(public_key[16:])
     leaf: int = int.from_bytes(signature[:4], "little")
 
     # The bottom layer signs the application message at the submitted index.

@@ -54,7 +54,7 @@ def dispatch(evm: Evm) -> bytes:
         )
 
     # Public pricing includes admissions above the current-block target.
-    fee_wei: U256 = U256(get_fee(evm, TARGET_REQUESTS_PER_BLOCK))
+    fee_wei = U256(get_fee(evm, TARGET_REQUESTS_PER_BLOCK))
     if not evm.message.data:
         require(evm.message.value == 0, "fee query cannot receive value")
         return word(fee_wei)

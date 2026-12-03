@@ -103,7 +103,7 @@ def check_signature(
     require(leaf_index == U256(POP_LEAF_INDEX), "PoP must use leaf 0")
 
     # Bind the proof to the BLS key, XMSS key and this execution chain.
-    public_key: Bytes32 = Bytes32(decoded.pq_data[:32])
+    public_key = Bytes32(decoded.pq_data[:32])
     message: Bytes32 = registration_message(
         chain_id, decoded.validator_pubkey, public_key
     )
@@ -166,7 +166,7 @@ def process_system_call(evm: Evm) -> bytes:
         updated = U256(0)
     else:
         total: U256 = excess.wrapping_add(read_storage(evm, COUNT_SLOT))
-        target: U256 = U256(TARGET_REQUESTS_PER_BLOCK)
+        target = U256(TARGET_REQUESTS_PER_BLOCK)
         updated = total - target if total > target else U256(0)
 
     # Commit the next pricing state and clear this block's admission count.

@@ -33,7 +33,7 @@ HISTORY_BUFFER_LENGTH = 8191
 def get_beacon_root(evm: Evm) -> bytes:
     """Return the root for an exactly matching nonzero timestamp."""
     require(len(evm.message.data) == 32, "input must be 32 bytes")
-    timestamp: U256 = U256(calldata_word(evm.message.data))
+    timestamp = U256(calldata_word(evm.message.data))
     require(timestamp != U256(0), "zero timestamp")
 
     # Ring positions are reused, so the saved timestamp authenticates the slot.
@@ -42,7 +42,7 @@ def get_beacon_root(evm: Evm) -> bytes:
     require(read_storage(evm, index) == timestamp, "timestamp not retained")
 
     # The second ring holds the root paired with this exact timestamp.
-    root: Bytes32 = Bytes32(
+    root = Bytes32(
         word(read_storage(evm, index + U256(HISTORY_BUFFER_LENGTH)))
     )
     return root

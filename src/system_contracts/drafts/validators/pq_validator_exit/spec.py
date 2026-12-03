@@ -121,8 +121,8 @@ def request_fee(excess: U256, count: U256) -> U256:
             U256(TARGET_REQUESTS_PER_BLOCK)
         )
     accumulator: U256 = FEE_UPDATE_FRACTION
-    output: U256 = U256(0)
-    index: U256 = U256(1)
+    output = U256(0)
+    index = U256(1)
     while accumulator:
         output = output.wrapping_add(accumulator)
         product: U256 = accumulator.wrapping_mul(exponent)

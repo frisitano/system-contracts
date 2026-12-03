@@ -53,7 +53,7 @@ def add_consolidation_request(evm: Evm) -> bytes:
     )
 
     # Request fees are retained ETH, separate from transaction gas.
-    fee_wei: U256 = U256(get_fee(evm))
+    fee_wei = U256(get_fee(evm))
     paid_wei: U256 = evm.message.value
     require(paid_wei >= fee_wei, "insufficient request fee")
 
@@ -86,7 +86,7 @@ def dispatch(evm: Evm) -> bytes:
     # Empty public input is a read-only fee query, never a request.
     if not evm.message.data:
         require(evm.message.value == 0, "fee query cannot receive value")
-        fee_wei: U256 = U256(get_fee(evm))
+        fee_wei = U256(get_fee(evm))
         return word(fee_wei)
 
     # Nonempty public input follows the contract-specific admission rules.

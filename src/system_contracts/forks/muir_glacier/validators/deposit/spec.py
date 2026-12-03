@@ -124,7 +124,7 @@ def get_deposit_root(evm: Evm) -> bytes:
     zero hashes represent empty peers; little-endian count distinguishes
     lists with identical padded tree content but different lengths.
     """
-    node: Bytes32 = Bytes32(bytes(32))
+    node = Bytes32(bytes(32))
     count: U256 = read_storage(evm, COUNT_SLOT)
     size: U256 = count
     for height in range(TREE_DEPTH):
@@ -164,7 +164,7 @@ def deposit(evm: Evm) -> bytes:
 
     # Events carry little-endian amount/index, unlike EVM storage words.
     count: U256 = read_storage(evm, COUNT_SLOT)
-    amount_gwei: U64 = U64(amount)
+    amount_gwei = U64(amount)
     amount_bytes: Bytes8 = amount_gwei.to_le_bytes8()
     index_bytes: Bytes8 = U64.from_be_bytes(
         count.to_be_bytes32()[-8:]
@@ -212,7 +212,7 @@ def dispatch(evm: Evm) -> bytes:
     """Dispatch deployed selectors, enforcing the nonpayable view ABI."""
     raw_selector: bytes = evm.message.data[:4]
     require(len(raw_selector) == 4, "missing selector")
-    selector: Bytes4 = Bytes4(raw_selector)
+    selector = Bytes4(raw_selector)
     if selector == DEPOSIT:
         return deposit(evm)
 
@@ -227,7 +227,7 @@ def dispatch(evm: Evm) -> bytes:
         return encode_bytes((count.to_le_bytes8(),))
     if selector == SUPPORTS_INTERFACE:
         require(len(evm.message.data) >= 36, "ABI bytes4 truncated")
-        interface: Bytes4 = Bytes4(evm.message.data[4:8])
+        interface = Bytes4(evm.message.data[4:8])
         return word(
             U256(int(interface in (SUPPORTS_INTERFACE, DEPOSIT_INTERFACE)))
         )
