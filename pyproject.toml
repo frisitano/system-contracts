@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "system-contracts"
+version = "0.1.0"
+description = "Executable Python reference specifications for Ethereum system contracts"
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+dependencies = ["ethereum-execution"]
+
+[tool.uv.sources]
+ethereum-execution = { git = "https://github.com/ethereum/execution-specs.git", rev = "8fd0475c91acc1d2ccc5295a5167f6cbc7e9d7ca" }
+
+[dependency-groups]
+dev = ["pytest>=8,<9", "ruff==0.13.2", "mypy>=1.15,<2"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+addopts = "-ra"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 79
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src"]
+follow_imports = "silent"

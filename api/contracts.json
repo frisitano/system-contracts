@@ -1,0 +1,122 @@
+{
+  "version": "0.1.0",
+  "transport": "raw EVM call",
+  "dispatch": "caller then calldata length; no Solidity selectors",
+  "system_caller": "0xfffffffffffffffffffffffffffffffffffffffe",
+  "resource_model": "semantic only; no gas equivalence claim",
+  "contracts": [
+    {
+      "name": "beacon_roots",
+      "eip": 4788,
+      "address": "0x000f3df6d732807ef1319fb7b8bb8522d0beac02",
+      "forks": [
+        "cancun",
+        "prague"
+      ],
+      "operations": [
+        {
+          "name": "get_beacon_root",
+          "caller": "public",
+          "input_bytes": 32,
+          "output_bytes": 32,
+          "input": "timestamp, uint256 big-endian"
+        },
+        {
+          "name": "set_beacon_root",
+          "caller": "system",
+          "input": "first calldata word, zero-padded",
+          "output_bytes": 0
+        }
+      ]
+    },
+    {
+      "name": "history",
+      "eip": 2935,
+      "address": "0x0000f90827f1c53a10cb7a02335b175320002935",
+      "forks": [
+        "prague"
+      ],
+      "operations": [
+        {
+          "name": "get_block_hash",
+          "caller": "public",
+          "input_bytes": 32,
+          "output_bytes": 32,
+          "input": "block number, uint256 big-endian"
+        },
+        {
+          "name": "set_block_hash",
+          "caller": "system",
+          "input": "first calldata word, zero-padded",
+          "output_bytes": 0
+        }
+      ]
+    },
+    {
+      "name": "withdrawals",
+      "eip": 7002,
+      "address": "0x00000961ef480eb55e80d19ad83579a64c007002",
+      "forks": [
+        "prague"
+      ],
+      "operations": [
+        {
+          "name": "get_fee",
+          "caller": "public",
+          "input_bytes": 0,
+          "output_bytes": 32,
+          "value": "zero"
+        },
+        {
+          "name": "add_withdrawal_request",
+          "caller": "public",
+          "input_bytes": 56,
+          "output_bytes": 0,
+          "input": "key48 ++ amount8 big-endian",
+          "value": "at least fee"
+        },
+        {
+          "name": "read_withdrawal_requests",
+          "caller": "system",
+          "input": "ignored",
+          "max_records": 16,
+          "record_bytes": 76,
+          "output": "caller20 ++ key48 ++ amount8 little-endian"
+        }
+      ]
+    },
+    {
+      "name": "consolidations",
+      "eip": 7251,
+      "address": "0x0000bbddc7ce488642fb579f8b00f3a590007251",
+      "forks": [
+        "prague"
+      ],
+      "operations": [
+        {
+          "name": "get_fee",
+          "caller": "public",
+          "input_bytes": 0,
+          "output_bytes": 32,
+          "value": "zero"
+        },
+        {
+          "name": "add_consolidation_request",
+          "caller": "public",
+          "input_bytes": 96,
+          "output_bytes": 0,
+          "input": "source48 ++ target48",
+          "value": "at least fee"
+        },
+        {
+          "name": "process_consolidation_requests",
+          "caller": "system",
+          "input": "ignored",
+          "max_records": 2,
+          "record_bytes": 116,
+          "output": "caller20 ++ source48 ++ target48"
+        }
+      ]
+    }
+  ]
+}

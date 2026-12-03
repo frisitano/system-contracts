@@ -1,0 +1,23 @@
+{
+  "repository": "https://github.com/ethereum/execution-specs",
+  "revision": "8fd0475c91acc1d2ccc5295a5167f6cbc7e9d7ca",
+  "license": "CC0-1.0",
+  "contracts": {
+    "history": {
+      "path": "packages/testing/src/execution_testing/forks/forks/eips/prague/contracts/history_contract.bin",
+      "sha256": "41cd74981e0201f79ebca054c4e8102a7e6faa28ce015d0048ab2250c1222c67"
+    },
+    "withdrawals": {
+      "path": "packages/testing/src/execution_testing/forks/forks/eips/prague/contracts/withdrawal_request.bin",
+      "sha256": "22ac79b68752353c9bfbc6213fee1ec168df0f5abd2336c9ec239fc324e370b7"
+    },
+    "consolidations": {
+      "path": "packages/testing/src/execution_testing/forks/forks/eips/prague/contracts/consolidation_request.bin",
+      "sha256": "99e3d84dc4a4440c78a64619a2b451c08654cc83b44441585cb6db159478d661"
+    },
+    "beacon_roots": {
+      "path": "packages/testing/src/execution_testing/forks/forks/eips/cancun/eip_4788.py",
+      "sha256": "cb7bd3e115730f7d57c15cd892880ed517ff4421bf43dfc7591198868fffe31d"
+    }
+  }
+}

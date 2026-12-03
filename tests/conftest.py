@@ -1,0 +1,52 @@
+"""Provide independent EELS states for semantic and bytecode execution."""
+
+from pathlib import Path
+
+import pytest
+from ethereum.forks.prague.state_tracker import (
+    BlockState,
+    TransactionState,
+    set_account,
+    set_code,
+)
+from ethereum.state import EMPTY_CODE_HASH, Account, Address
+from ethereum.state_mpt import State
+from ethereum_types.numeric import U256, Uint
+
+from system_contracts import CONTRACTS, Fork
+from system_contracts.forks.prague import (
+    beacon_roots,
+    consolidations,
+    history,
+    withdrawals,
+)
+
+USER = Address(b"\x12" * 20)
+OTHER = Address(b"\x34" * 20)
+CODE = {
+    module.ADDRESS: bytes.fromhex(
+        (Path(__file__).parent / "fixtures" / f"{name}.hex").read_text()
+    )
+    for name, module in [
+        ("beacon_roots", beacon_roots),
+        ("history", history),
+        ("withdrawals", withdrawals),
+        ("consolidations", consolidations),
+    ]
+}
+
+
+def new_state() -> TransactionState:
+    state = TransactionState(BlockState(State()))
+    for address in [USER, OTHER, *CONTRACTS[Fork.PRAGUE]]:
+        set_account(
+            state, address, Account(Uint(1), U256(10**18), EMPTY_CODE_HASH)
+        )
+    for address, code in CODE.items():
+        set_code(state, address, code)
+    return state
+
+
+@pytest.fixture
+def state() -> TransactionState:
+    return new_state()
