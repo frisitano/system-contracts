@@ -8,7 +8,7 @@ used by deployed request queues; the exit draft explicitly selects offset5.
 from ethereum.forks.prague.vm import Evm
 from ethereum_types.numeric import U256
 
-from .primitives import emit_log, read_storage, word, write_storage
+from ..primitives import emit_log, read_storage, word, write_storage
 
 COUNT_SLOT = U256(1)
 HEAD_SLOT = U256(2)

@@ -9,15 +9,15 @@ from ethereum.forks.prague.vm import Evm
 from ethereum_types.bytes import Bytes4, Bytes32, Bytes48
 from ethereum_types.numeric import U256
 
-from ..fees import (
+from ..primitives import read_storage, require, word, write_storage
+from ..utils.fees import (
     EXCESS_SLOT,
     INHIBITOR,
     counted_excess,
     decayed_excess,
     fake_exponential,
 )
-from ..primitives import read_storage, require, word, write_storage
-from ..queue import COUNT_SLOT, dequeue
+from ..utils.queue import COUNT_SLOT, dequeue
 from .leanxmss.types import XmssSignature, XmssVerifier
 
 POP_DOMAIN = bytes(keccak256(b"leanXMSS registration proof of possession v1"))

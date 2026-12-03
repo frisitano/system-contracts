@@ -75,7 +75,7 @@ CL authorization, gas equivalence or protocol activation.
 Each deployed contract package holds its Python spec and pinned runtime. The resource loader uses importlib.resources;
 source and installed wheels use the same files, without root-data fallbacks.
 Small __init__ files avoid importing specs during resource lookup. Shared queue
-mechanics live at package root; fork-specific fee policies remain local.
+mechanics live in `utils/`; fork-specific fee policies remain local.
 EIP/source links appear at the top of spec.py. Drafts are labelled experimental;
 only supplied upstream runtimes are included, with no fabricated exit runtime.
 
@@ -86,8 +86,8 @@ contract documentation specify their exact low-level calldata and returndata.
 
 Contract packages retain their `spec.py` and contract-specific request schemas.
 Reused XMSS widths, signature type and verifier callback live in
-`drafts/leanxmss/types.py`. Shared FIFO packing/cursors live in `queue.py`,
-and shared word-based exponential arithmetic lives in `fees.py`.
+`drafts/leanxmss/types.py`. Shared FIFO packing/cursors live in `utils/queue.py`,
+and shared word-based exponential arithmetic lives in `utils/fees.py`.
 Prague and Amsterdam fee policies remain separate: inhibition, admission
 counting and block updates differ. `drafts/registration.py` shares the two
 registration contracts’ proof binding and fee/system-call policy.

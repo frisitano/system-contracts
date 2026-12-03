@@ -22,7 +22,6 @@ from ethereum.state import Address
 from ethereum_types.bytes import Bytes4, Bytes32, Bytes96
 from ethereum_types.numeric import U64, U256
 
-from ....fees import counted_excess, decayed_excess, fake_exponential
 from ....packed import PackedRecord
 from ....primitives import (
     SYSTEM_ADDRESS,
@@ -32,7 +31,8 @@ from ....primitives import (
     word,
     write_storage,
 )
-from ....queue import (
+from ....utils.fees import counted_excess, decayed_excess, fake_exponential
+from ....utils.queue import (
     advance_head,
     batch_slots,
     read_words,

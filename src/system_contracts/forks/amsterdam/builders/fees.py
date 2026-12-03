@@ -3,15 +3,15 @@
 from ethereum.forks.prague.vm import Evm
 from ethereum_types.numeric import U256
 
-from ....fees import (
+from ....primitives import read_storage, require, write_storage
+from ....utils.fees import (
     EXCESS_SLOT,
     INHIBITOR,
     counted_excess,
     decayed_excess,
     fake_exponential,
 )
-from ....primitives import read_storage, require, write_storage
-from ....queue import COUNT_SLOT
+from ....utils.queue import COUNT_SLOT
 
 
 def get_fee(evm: Evm, target: int) -> U256:

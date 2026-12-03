@@ -17,8 +17,8 @@ from ethereum.state import Address
 from ethereum_types.bytes import Bytes32, Bytes48
 from ethereum_types.numeric import U64, U256
 
-import system_contracts.fees as fees
-import system_contracts.queue as queue
+import system_contracts.utils.fees as fees
+import system_contracts.utils.queue as queue
 from system_contracts import CONTRACTS, Fork
 from system_contracts.drafts import registration as registration_policy
 from system_contracts.drafts.builders.pq_registration import spec as pq

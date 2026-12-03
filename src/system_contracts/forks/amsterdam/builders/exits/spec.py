@@ -21,7 +21,7 @@ from ethereum_types.numeric import U256
 
 from .....packed import PackedRecord
 from .....primitives import SYSTEM_ADDRESS, require, word
-from .....queue import dequeue, enqueue
+from .....utils.queue import dequeue, enqueue
 from ..fees import finish_block, get_fee
 
 ADDRESS = Address(bytes.fromhex("000064d678505ad48f8ccb093bc65613800e8282"))

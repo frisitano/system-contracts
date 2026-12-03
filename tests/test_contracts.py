@@ -7,7 +7,6 @@ from ethereum.forks.prague.state_tracker import copy_tx_state
 from ethereum_types.numeric import U256
 
 from system_contracts import CONTRACTS, SYSTEM_ADDRESS, Fork
-from system_contracts.fees import INHIBITOR
 from system_contracts.forks.cancun.history.beacon_roots import (
     spec as beacon_roots,
 )
@@ -18,6 +17,7 @@ from system_contracts.forks.prague.validators.consolidations import (
 from system_contracts.forks.prague.validators.withdrawals import (
     spec as withdrawals,
 )
+from system_contracts.utils.fees import INHIBITOR
 
 from .conftest import OTHER, USER, new_state
 from .evm import run_bytecode
