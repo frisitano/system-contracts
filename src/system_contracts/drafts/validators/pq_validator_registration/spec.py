@@ -96,9 +96,13 @@ def check_signature(
     decoded: PQRegistrationRequest = PQRegistrationRequest.decode(
         request, byteorder="big"
     )
+
+    # Record decoding establishes proof width before reading the leaf index.
     signature: XmssSignature = decoded.signature
     leaf_index: U256 = U256.from_le_bytes(Bytes4(signature[:4]))
     require(leaf_index == U256(POP_LEAF_INDEX), "PoP must use leaf 0")
+
+    # Bind the proof to the BLS key, XMSS key and this execution chain.
     public_key: Bytes32 = Bytes32(decoded.pq_data[:32])
     message: Bytes32 = registration_message(
         chain_id, decoded.validator_pubkey, public_key
@@ -111,6 +115,8 @@ def request_fee(excess: U256, count: U256) -> U256:
     require(excess != EXCESS_INHIBITOR, "queue inhibited")
     if excess == PRE_FORK:
         return PRE_FORK_FEE
+
+    # Dynamic pricing counts current-block demand above the target.
     exponent: U256 = excess
     if count > U256(TARGET_REQUESTS_PER_BLOCK):
         exponent = exponent.wrapping_add(
@@ -135,7 +141,10 @@ def add_pq_registration_request(
         len(evm.message.data) == REQUEST_LENGTH, "request must be 2516 bytes"
     )
     require(evm.message.value >= fee, "fee")
+
+    # Verify possession before any request or admission count is persisted.
     check_signature(evm.message.data, chain_id, verify_xmss)
+
     # The upstream queue shares EIP-8282's four header slots and five-word
     # caller-prefixed records. Its last word excludes all proof bytes.
     enqueue(evm, evm.message.data[:INPUT_LENGTH], 5, caller=True)
@@ -147,6 +156,8 @@ def process_system_call(evm: Evm) -> bytes:
     records: list[bytes] = dequeue(
         evm, 5, MAX_REQUESTS_PER_BLOCK, INPUT_LENGTH, caller=True
     )
+
+    # Draining and admission pricing are separate stages of the system call.
     excess: U256 = read_storage(evm, EXCESS_SLOT)
     if evm.message.data:
         updated: U256 = EXCESS_INHIBITOR
@@ -157,6 +168,8 @@ def process_system_call(evm: Evm) -> bytes:
         total: U256 = excess.wrapping_add(read_storage(evm, COUNT_SLOT))
         target: U256 = U256(TARGET_REQUESTS_PER_BLOCK)
         updated = total - target if total > target else U256(0)
+
+    # Commit the next pricing state and clear this block's admission count.
     write_storage(evm, EXCESS_SLOT, updated)
     write_storage(evm, COUNT_SLOT, U256(0))
     return b"".join(records)
@@ -164,14 +177,19 @@ def process_system_call(evm: Evm) -> bytes:
 
 def execute(evm: Evm, verify_xmss: XmssVerifier = verify_xmss_default) -> None:
     """Dispatch drain, fee query or proof-checked registration."""
+    # System processing bypasses public admission and proof verification.
     if evm.message.caller == SYSTEM_ADDRESS:
         evm.output = process_system_call(evm)
         return
+
+    # Empty public input queries pricing without changing queue state.
     if not evm.message.data:
         fee: U256 = get_fee(evm)
         require(evm.message.value == 0, "fee query cannot receive value")
         evm.output = word(fee)
         return
+
+    # Only the nonempty public path can admit a signed request.
     evm.output = add_pq_registration_request(
         evm, U256(evm.message.block_env.chain_id), verify_xmss
     )

@@ -35,9 +35,13 @@ def get_beacon_root(evm: Evm) -> bytes:
     require(len(evm.message.data) == 32, "input must be 32 bytes")
     timestamp: U256 = U256(calldata_word(evm.message.data))
     require(timestamp != U256(0), "zero timestamp")
+
+    # Ring positions are reused, so the saved timestamp authenticates the slot.
     index: U256 = timestamp % U256(HISTORY_BUFFER_LENGTH)
     # Reject a collision after the finite ring wraps, not just a missing root.
     require(read_storage(evm, index) == timestamp, "timestamp not retained")
+
+    # The second ring holds the root paired with this exact timestamp.
     root: Bytes32 = Bytes32(
         word(read_storage(evm, index + U256(HISTORY_BUFFER_LENGTH)))
     )
@@ -48,6 +52,8 @@ def set_beacon_root(evm: Evm) -> bytes:
     """Write the parent root, using the current block timestamp."""
     timestamp: U256 = evm.message.block_env.time
     index: U256 = timestamp % U256(HISTORY_BUFFER_LENGTH)
+
+    # Update both halves of the ring entry in the same EELS journal.
     write_storage(evm, index, timestamp)
     write_storage(
         evm,

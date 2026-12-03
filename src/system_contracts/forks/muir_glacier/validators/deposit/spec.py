@@ -93,6 +93,8 @@ def decode_deposit(data: bytes) -> DepositArguments:
         size: int = int.from_bytes(data[offset : offset + 32])
         require(size <= 2**64 - 1, "ABI length too large")
         require(offset + 32 + size <= len(data), "ABI bytes truncated")
+
+    # Decode representation separately from the contract's field-size rules.
     try:
         values = decode(
             ("bytes", "bytes", "bytes", "bytes32"), data, strict=False
@@ -102,6 +104,8 @@ def decode_deposit(data: bytes) -> DepositArguments:
     public_key, credentials, signature, root = cast(
         tuple[bytes, bytes, bytes, bytes], values
     )
+
+    # Only exact contract widths can become EELS fixed-byte request fields.
     require(len(public_key) == 48, "invalid pubkey length")
     require(len(credentials) == 32, "invalid withdrawal credentials length")
     require(len(signature) == 96, "invalid signature length")
@@ -131,6 +135,8 @@ def get_deposit_root(evm: Evm) -> bytes:
                 node + word(read_storage(evm, ZERO_HASHES_SLOT + U256(height)))
             )
         size //= U256(2)
+
+    # SSZ list roots commit to the deposit count as well as padded tree data.
     return hash_pair(
         node
         + U64.from_be_bytes(count.to_be_bytes32()[-8:]).to_le_bytes8()
@@ -146,6 +152,8 @@ def deposit(evm: Evm) -> bytes:
     credentials: Bytes32 = request.withdrawal_credentials
     signature: Bytes96 = request.signature
     supplied_root: Bytes32 = request.deposit_data_root
+
+    # Enforce whole-gwei payment and uint64 amount bounds before encoding.
     value_wei: U256 = evm.message.value
     require(value_wei >= U256(10**18), "deposit value too low")
     require(
@@ -153,12 +161,16 @@ def deposit(evm: Evm) -> bytes:
     )
     amount: U256 = value_wei // U256(GWEI)
     require(amount < U256(2**64), "deposit value too high")
+
+    # Events carry little-endian amount/index, unlike EVM storage words.
     count: U256 = read_storage(evm, COUNT_SLOT)
     amount_gwei: U64 = U64(amount)
     amount_bytes: Bytes8 = amount_gwei.to_le_bytes8()
     index_bytes: Bytes8 = U64.from_be_bytes(
         count.to_be_bytes32()[-8:]
     ).to_le_bytes8()
+
+    # Preserve deployed ordering: the journal rolls this log back on failure.
     require_writable(evm)
     evm.logs += (
         Log(
@@ -169,6 +181,8 @@ def deposit(evm: Evm) -> bytes:
             ),
         ),
     )
+
+    # Build DepositData's SSZ field roots without checking BLS validity.
     pubkey_root: Bytes32 = hash_pair(pubkey + bytes(16))
     signature_root: Bytes32 = hash_pair(
         hash_pair(signature[:64]) + hash_pair(signature[64:] + bytes(32))
@@ -181,6 +195,7 @@ def deposit(evm: Evm) -> bytes:
     )
     require(node == supplied_root, "deposit data root mismatch")
     require(count < MAX_DEPOSIT_COUNT, "Merkle tree full")
+
     # Carry through completed subtrees until the first free frontier branch.
     count = count.wrapping_add(U256(1))
     write_storage(evm, COUNT_SLOT, count)
@@ -200,6 +215,8 @@ def dispatch(evm: Evm) -> bytes:
     selector: Bytes4 = Bytes4(raw_selector)
     if selector == DEPOSIT:
         return deposit(evm)
+
+    # Only deposit is payable; all remaining selectors are nonpayable reads.
     require(evm.message.value == 0, "nonpayable function")
     if selector == GET_ROOT:
         return get_deposit_root(evm)

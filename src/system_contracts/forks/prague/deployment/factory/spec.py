@@ -39,10 +39,14 @@ def execute(evm: Evm) -> None:
     """
     if evm.stack or evm.memory:
         raise ValueError("factory executor requires a fresh EELS frame")
+
+    # Separate the CREATE2 salt from initcode, preserving short-input wrapping.
     data: bytes = evm.message.data
     # The deployed ADD wraps for short calldata, producing a huge copy size.
     size: U256 = U256(len(data)).wrapping_sub(U256(32))
     salt: U256 = U256.from_be_bytes(data[:32].ljust(32, b"\x00"))
+
+    # Charge the deployed prefix before copying initcode into EELS memory.
     expansion: ExtendMemory = calculate_gas_extend_memory(
         evm.memory, [(U256(0), size)]
     )
@@ -55,6 +59,8 @@ def execute(evm: Evm) -> None:
     # Salt, size, offset and value are popped in reverse order by CREATE2.
     evm.stack.extend([salt, size, U256(0), evm.message.value])
     create2(evm)
+
+    # CREATE2 leaves zero on failure; the factory then reverts with no data.
     address: U256 = evm.stack.pop()
     # DUP1, ISZERO, ISZERO, PUSH1, JUMPI (both outcomes).
     charge_gas(evm, Uint(22))
@@ -63,6 +69,7 @@ def execute(evm: Evm) -> None:
         evm.output = b""
         raise Revert
 
+    # Successful return is the raw 20-byte address, without ABI word padding.
     expansion = calculate_gas_extend_memory(evm.memory, [(U256(0), U256(32))])
     # JUMPDEST, DUP1, DUP3, MSTORE, three POPs, two PUSH1s, RETURN.
     charge_gas(evm, Uint(22) + expansion.cost)

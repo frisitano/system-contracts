@@ -45,6 +45,7 @@ class BuilderExitRecord(PackedRecord):
 
 def dispatch(evm: Evm) -> bytes:
     """Record the caller and public key, leaving authorization to the CL."""
+    # System processing drains pending records before updating fee state.
     if evm.message.caller == SYSTEM_ADDRESS:
         records: list[bytes] = dequeue(evm, 3, 16, 48, caller=True)
         finish_block(evm, TARGET_REQUESTS_PER_BLOCK)
@@ -54,15 +55,22 @@ def dispatch(evm: Evm) -> bytes:
             )
             for record in records
         )
+
+    # Public pricing includes admissions above the current-block target.
     fee_wei: U256 = U256(get_fee(evm, TARGET_REQUESTS_PER_BLOCK))
     if not evm.message.data:
         require(evm.message.value == 0, "fee query cannot receive value")
         return word(fee_wei)
+
+    # Decode the raw payload only after distinguishing the empty fee query.
     request: BuilderExitRequest = BuilderExitRequest.decode(
         evm.message.data, byteorder="big"
     )
+
+    # EL admission records the caller; the CL decides exit authorization.
     paid_wei: U256 = evm.message.value
     require(paid_wei >= fee_wei, "insufficient request fee")
+
     enqueue(evm, request.encode(byteorder="big"), 3, caller=True)
     return b""
 

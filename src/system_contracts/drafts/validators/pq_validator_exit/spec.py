@@ -80,12 +80,16 @@ def check_signature(
 ) -> None:
     """Require an exact-length leaf-1 XMSS exit signature before admission."""
     decoded: PQExitRequest = PQExitRequest.decode(request, byteorder="big")
+
+    # Proof length is established by the record before reading its leaf index.
     signature: bytes = decoded.signature
     leaf_index: U256 = U256.from_le_bytes(Bytes4(signature[:4]))
     require(
         leaf_index == U256(EXIT_LEAF_INDEX),
         "exit signature must use leaf 1",
     )
+
+    # Bind the proof to the request identity and this execution chain.
     public_key: Bytes32 = decoded.public_key
     payload: bytes = decoded.validator_index.to_be_bytes8() + bytes(public_key)
     message: Bytes32 = exit_message(chain_id, payload)
@@ -138,12 +142,18 @@ def add_exit_request(
     )
     require(evm.message.value >= request_fee(excess, count), "fee")
     require(count < U256(MAX_REQUESTS_ADDED_PER_BLOCK), "block limit")
+
+    # Authenticate leaf-one exit intent before touching fee or queue storage.
     check_signature(evm.message.data, chain_id, verify_xmss)
+
+    # Persist only index/key, plus caller metadata; never retain the proof.
     payload: bytes = evm.message.data[:INPUT_LENGTH]
     tail: U256 = read_storage(evm, TAIL_SLOT)
     slot: U256 = QUEUE_OFFSET.wrapping_add(
         tail.wrapping_mul(SLOTS_PER_REQUEST)
     )
+
+    # This older draft records the admission block for elapsed-block decay.
     write_storage(evm, EXCESS_SLOT, excess)
     write_storage(evm, COUNT_SLOT, count.wrapping_add(U256(1)))
     write_storage(evm, LAST_BLOCK_SLOT, U256(evm.message.block_env.number))
@@ -175,12 +185,16 @@ def process_system_call(evm: Evm) -> bytes:
             + word(read_storage(evm, slot.wrapping_add(U256(1))))
             + word(read_storage(evm, slot.wrapping_add(U256(2))))[:8]
         )
+
+    # Retain old record slots, resetting indices only after a complete drain.
     next_head: U256 = head.wrapping_add(count)
     if next_head == tail:
         write_storage(evm, HEAD_SLOT, U256(0))
         write_storage(evm, TAIL_SLOT, U256(0))
     else:
         write_storage(evm, HEAD_SLOT, next_head)
+
+    # Inhibition changes future admission, not records returned by this drain.
     if evm.message.data:
         write_storage(evm, EXCESS_SLOT, EXCESS_INHIBITOR)
     elif read_storage(evm, EXCESS_SLOT) == EXCESS_INHIBITOR:
@@ -191,14 +205,19 @@ def process_system_call(evm: Evm) -> bytes:
 
 def execute(evm: Evm, verify_xmss: XmssVerifier = verify_xmss_default) -> None:
     """Dispatch system drain, fee query or signed exit admission."""
+    # System processing bypasses public admission and proof verification.
     if evm.message.caller == SYSTEM_ADDRESS:
         evm.output = process_system_call(evm)
         return
+
+    # Empty public input queries pricing without changing queue state.
     if not evm.message.data:
         excess, count = fee_state(evm)
         require(evm.message.value == 0, "fee query cannot receive value")
         evm.output = word(request_fee(excess, count))
         return
+
+    # Only the nonempty public path can admit a signed request.
     evm.output = add_exit_request(
         evm, U256(evm.message.block_env.chain_id), verify_xmss
     )

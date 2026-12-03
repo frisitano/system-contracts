@@ -58,6 +58,7 @@ def _layer_root(
     parameter: XmssHash, layer: int, key: int, message: bytes, signature: bytes
 ) -> XmssHash | None:
     """Decode the digest, finish 58 chains and ascend the 16-node path."""
+    # Derive the chain digits from this layer's domain-separated message hash.
     randomizer: bytes = signature[:16]
     digest: int = int.from_bytes(
         _hash(_address(parameter, layer, key, 12) + message + randomizer),
@@ -70,6 +71,7 @@ def _layer_root(
     if digest >> 116 or sum(digits) != 106:
         return None
 
+    # A signature supplies intermediate chain values, not their endpoints.
     ends: list[bytes] = []
     for index, digit in enumerate(digits):
         offset: int = 16 + index * 16
@@ -81,6 +83,8 @@ def _layer_root(
                 + index.to_bytes(16, "little")
             )
         ends.append(value)
+
+    # Compress the completed endpoints into the one-time-signature leaf.
     node: XmssHash = _hash(_address(parameter, layer, key, 2) + b"".join(ends))
 
     # Each level signs the parent index; the current low bit selects order.
@@ -104,17 +108,25 @@ def verify(public_key: bytes, message: bytes, signature: bytes) -> bool:
         or len(signature) != SIGNATURE_LENGTH
     ):
         return False
+
+    # Split the trusted public key into its root and public hash parameter.
     expected_root: XmssHash = XmssHash(public_key[:16])
     parameter: XmssHash = XmssHash(public_key[16:])
     leaf: int = int.from_bytes(signature[:4], "little")
+
+    # The bottom layer signs the application message at the submitted index.
     bottom: XmssHash | None = _layer_root(
         parameter, 0, leaf, message, signature[4 : 4 + LAYER_LENGTH]
     )
     if bottom is None:
         return False
+
+    # The top layer signs the bottom root using the bottom tree's number.
     top: XmssHash | None = _layer_root(
         parameter, 1, leaf >> 16, bottom, signature[4 + LAYER_LENGTH :]
     )
+
+    # Both valid codewords and a matching public root are required.
     return top == expected_root
 
 
@@ -133,5 +145,9 @@ def execute(evm: Evm) -> None:
     """
     data: bytes = evm.message.data
     require(len(data) == 2468, "expected key32/message32/proof2404")
+
+    # The wrapper restricts policy to leaf zero, unlike the pure verifier.
     require(verify_leaf_zero(data[:32], data[32:64], data[64:]), "invalid PoP")
+
+    # Success is a raw EVM word, not an ABI-encoded bytes value.
     evm.output = word(U256(1))

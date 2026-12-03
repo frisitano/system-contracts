@@ -42,6 +42,7 @@ class BuilderDepositRequest(PackedRecord):
 
 def dispatch(evm: Evm) -> bytes:
     """Admit raw deposits or drain and convert amounts to little-endian."""
+    # System processing drains pending records before updating fee state.
     if evm.message.caller == SYSTEM_ADDRESS:
         records: list[bytes] = dequeue(evm, 6, 64, 184, caller=False)
         finish_block(evm, TARGET_REQUESTS_PER_BLOCK)
@@ -51,19 +52,26 @@ def dispatch(evm: Evm) -> bytes:
             )
             for record in records
         )
+
+    # Public pricing includes admissions above the current-block target.
     fee_wei: U256 = U256(get_fee(evm, TARGET_REQUESTS_PER_BLOCK))
     if not evm.message.data:
         require(evm.message.value == 0, "fee query cannot receive value")
         return word(fee_wei)
+
+    # Decode the raw payload only after distinguishing the empty fee query.
     request: BuilderDepositRequest = BuilderDepositRequest.decode(
         evm.message.data, byteorder="big"
     )
+
+    # Convert declared gwei stake to wei, then check fee and stake separately.
     amount_gwei: U64 = request.amount_gwei
     paid_wei: U256 = evm.message.value
     stake_wei: U256 = U256(amount_gwei).wrapping_mul(U256(GWEI))
     require(amount_gwei >= U64(MIN_AMOUNT_GWEI), "deposit below minimum")
     require(paid_wei >= fee_wei, "insufficient request fee")
     require(paid_wei - fee_wei >= stake_wei, "stake underpaid")
+
     # The EL contract verifies neither credentials nor BLS proof-of-possession.
     enqueue(evm, request.encode(byteorder="big"), 6, caller=False)
     return b""

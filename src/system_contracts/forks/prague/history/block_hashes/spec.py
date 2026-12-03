@@ -36,6 +36,8 @@ def get_block_hash(evm: Evm) -> bytes:
     current: U256 = U256(evm.message.block_env.number)
     require(number < current, "current or future block")
     require(current - number <= U256(HISTORY_SERVE_WINDOW), "outside history")
+
+    # Range validation precedes ring lookup; unpopulated slots still read zero.
     index: U256 = number % U256(HISTORY_SERVE_WINDOW)
     block_hash: Bytes32 = Bytes32(word(read_storage(evm, index)))
     return block_hash
@@ -43,6 +45,7 @@ def get_block_hash(evm: Evm) -> bytes:
 
 def set_block_hash(evm: Evm) -> bytes:
     """Write the parent hash at the previous block number's ring index."""
+    # The system supplies the parent hash, not the executing block's hash.
     previous: U256 = U256(evm.message.block_env.number).wrapping_sub(U256(1))
     write_storage(
         evm,

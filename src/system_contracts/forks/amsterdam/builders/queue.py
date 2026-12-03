@@ -65,12 +65,16 @@ def enqueue(
     slot: U256 = QUEUE_OFFSET.wrapping_add(
         tail.wrapping_mul(U256(slots_per_request))
     )
+
+    # Count the admission before serializing its fixed-stride record.
     write_storage(
         evm, COUNT_SLOT, read_storage(evm, COUNT_SLOT).wrapping_add(U256(1))
     )
     if caller:
         write_storage(evm, slot, U256.from_be_bytes(evm.message.caller))
     start = 1 if caller else 0
+
+    # Pad the final storage word without extending the logical payload.
     for offset in range(slots_per_request - start):
         chunk: bytes = payload[offset * 32 : (offset + 1) * 32]
         write_storage(
@@ -78,6 +82,8 @@ def enqueue(
             slot.wrapping_add(U256(start + offset)),
             U256.from_be_bytes(chunk.ljust(32, b"\0")),
         )
+
+    # Publish the appended tail and emit the consensus-facing record.
     write_storage(evm, TAIL_SLOT, tail.wrapping_add(U256(1)))
     emit_log(evm, (bytes(evm.message.caller) if caller else b"") + payload)
 
@@ -94,6 +100,8 @@ def dequeue(
     head: U256 = read_storage(evm, HEAD_SLOT)
     tail: U256 = read_storage(evm, TAIL_SLOT)
     count: U256 = min(tail.wrapping_sub(head), U256(maximum))
+
+    # Reconstruct only the bounded FIFO batch; retain stale record storage.
     records: list[bytes] = []
     for index in range(int(count)):
         slot: U256 = QUEUE_OFFSET.wrapping_add(
@@ -105,6 +113,7 @@ def dequeue(
         start = 1 if caller else 0
         payload: bytes = b"".join(
             word(read_storage(evm, slot.wrapping_add(U256(offset))))
+            # Pad the final storage word without extending the logical payload.
             for offset in range(start, slots_per_request)
         )[:payload_size]
         records.append(source + payload)
@@ -129,4 +138,6 @@ def finish_block(evm: Evm, target: int) -> None:
         total: U256 = excess.wrapping_add(read_storage(evm, COUNT_SLOT))
         updated = total - U256(target) if total > U256(target) else U256(0)
     write_storage(evm, EXCESS_SLOT, updated)
+
+    # The next block starts with no admissions counted against its target.
     write_storage(evm, COUNT_SLOT, U256(0))

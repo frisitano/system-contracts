@@ -47,12 +47,17 @@ class ConsolidationRecord(PackedRecord):
 
 def add_consolidation_request(evm: Evm) -> bytes:
     """Queue the caller and two 48-byte validator public keys."""
+    # Decode the exact raw request before checking its admission payment.
     request: ConsolidationRequest = ConsolidationRequest.decode(
         evm.message.data, byteorder="big"
     )
+
+    # Request fees are retained ETH, separate from transaction gas.
     fee_wei: U256 = U256(get_fee(evm))
     paid_wei: U256 = evm.message.value
     require(paid_wei >= fee_wei, "insufficient request fee")
+
+    # Persist the request and caller; CL authorization happens after draining.
     payload: bytes = request.encode(byteorder="big")
     enqueue(evm, payload, 4)
     return b""
@@ -61,6 +66,8 @@ def add_consolidation_request(evm: Evm) -> bytes:
 def process_consolidation_requests(evm: Evm) -> bytes:
     """Drain a bounded FIFO batch and update the fee state."""
     records: list[bytes] = dequeue(evm, 4, MAX_REQUESTS_PER_BLOCK, 96)
+
+    # Price the block's admissions and reset its count after the FIFO drain.
     finish_block(evm, TARGET_REQUESTS_PER_BLOCK)
     return b"".join(
         ConsolidationRecord.decode(record, byteorder="big").encode(
@@ -72,12 +79,17 @@ def process_consolidation_requests(evm: Evm) -> bytes:
 
 def dispatch(evm: Evm) -> bytes:
     """Select system processing, fee query or request admission."""
+    # Privileged processing takes precedence over public calldata dispatch.
     if evm.message.caller == SYSTEM_ADDRESS:
         return process_consolidation_requests(evm)
+
+    # Empty public input is a read-only fee query, never a request.
     if not evm.message.data:
         require(evm.message.value == 0, "fee query cannot receive value")
         fee_wei: U256 = U256(get_fee(evm))
         return word(fee_wei)
+
+    # Nonempty public input follows the contract-specific admission rules.
     return add_consolidation_request(evm)
 
 
