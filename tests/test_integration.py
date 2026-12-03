@@ -64,7 +64,7 @@ def test_deposit_through_verified_real_eels_frames(data, value):
     def initialize(evm):
         zero = bytes(32)
         for height in range(32):
-            write_storage(evm, 33 + height, int.from_bytes(zero))
+            write_storage(evm, U256(33 + height), U256.from_be_bytes(zero))
             zero = h(zero + zero)
 
     with installed(

@@ -33,13 +33,11 @@ def get_beacon_root(evm: Evm) -> bytes:
     require(len(evm.message.data) == 32, "input must be 32 bytes")
     timestamp: U256 = U256(calldata_word(evm.message.data))
     require(timestamp != U256(0), "zero timestamp")
-    index: int = int(timestamp) % HISTORY_BUFFER_LENGTH
+    index: U256 = timestamp % U256(HISTORY_BUFFER_LENGTH)
     # Reject a collision after the finite ring wraps, not just a missing root.
-    require(
-        read_storage(evm, index) == int(timestamp), "timestamp not retained"
-    )
+    require(read_storage(evm, index) == timestamp, "timestamp not retained")
     root: Bytes32 = Bytes32(
-        word(read_storage(evm, index + HISTORY_BUFFER_LENGTH))
+        word(read_storage(evm, index + U256(HISTORY_BUFFER_LENGTH)))
     )
     return root
 
@@ -47,10 +45,12 @@ def get_beacon_root(evm: Evm) -> bytes:
 def set_beacon_root(evm: Evm) -> bytes:
     """Write the parent root, using the current block timestamp."""
     timestamp: U256 = evm.message.block_env.time
-    index: int = int(timestamp) % HISTORY_BUFFER_LENGTH
-    write_storage(evm, index, int(timestamp))
+    index: U256 = timestamp % U256(HISTORY_BUFFER_LENGTH)
+    write_storage(evm, index, timestamp)
     write_storage(
-        evm, index + HISTORY_BUFFER_LENGTH, calldata_word(evm.message.data)
+        evm,
+        index + U256(HISTORY_BUFFER_LENGTH),
+        calldata_word(evm.message.data),
     )
     return b""
 

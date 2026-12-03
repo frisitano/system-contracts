@@ -12,7 +12,7 @@ the range check alone does not prove a pre-activation hash was populated.
 from ethereum.forks.prague.vm import Evm
 from ethereum.state import Address
 from ethereum_types.bytes import Bytes32
-from ethereum_types.numeric import U256, Uint
+from ethereum_types.numeric import U256
 
 from ....primitives import (
     SYSTEM_ADDRESS,
@@ -31,21 +31,21 @@ def get_block_hash(evm: Evm) -> bytes:
     """Return a retained historical hash, rejecting current/future blocks."""
     require(len(evm.message.data) == 32, "input must be 32 bytes")
     number: U256 = U256(calldata_word(evm.message.data))
-    current: Uint = evm.message.block_env.number
-    require(int(number) < int(current), "current or future block")
-    require(
-        int(current) - int(number) <= HISTORY_SERVE_WINDOW, "outside history"
-    )
-    index: int = int(number) % HISTORY_SERVE_WINDOW
+    current: U256 = U256(evm.message.block_env.number)
+    require(number < current, "current or future block")
+    require(current - number <= U256(HISTORY_SERVE_WINDOW), "outside history")
+    index: U256 = number % U256(HISTORY_SERVE_WINDOW)
     block_hash: Bytes32 = Bytes32(word(read_storage(evm, index)))
     return block_hash
 
 
 def set_block_hash(evm: Evm) -> bytes:
     """Write the parent hash at the previous block number's ring index."""
-    previous: int = (int(evm.message.block_env.number) - 1) % (2**256)
+    previous: U256 = U256(evm.message.block_env.number).wrapping_sub(U256(1))
     write_storage(
-        evm, previous % HISTORY_SERVE_WINDOW, calldata_word(evm.message.data)
+        evm,
+        previous % U256(HISTORY_SERVE_WINDOW),
+        calldata_word(evm.message.data),
     )
     return b""
 

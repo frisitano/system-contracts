@@ -39,7 +39,7 @@ def execute(evm: Evm) -> None:
         raise ValueError("factory executor requires a fresh EELS frame")
     data: bytes = evm.message.data
     # The deployed ADD wraps for short calldata, producing a huge copy size.
-    size: U256 = U256((len(data) - 32) % (2**256))
+    size: U256 = U256(len(data)).wrapping_sub(U256(32))
     salt: U256 = U256.from_be_bytes(data[:32].ljust(32, b"\x00"))
     expansion: ExtendMemory = calculate_gas_extend_memory(
         evm.memory, [(U256(0), size)]

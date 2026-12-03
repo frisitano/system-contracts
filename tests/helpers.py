@@ -65,15 +65,15 @@ class Storage:
         self.state = state
         self.address = call.address
 
-    def sload(self, slot: int) -> int:
+    def sload(self, slot: int | U256) -> int:
         return int(get_storage(self.state, self.address, Bytes32(word(slot))))
 
-    def sstore(self, slot: int, value: int) -> None:
+    def sstore(self, slot: int | U256, value: int | U256) -> None:
         set_storage(self.state, self.address, Bytes32(word(slot)), U256(value))
 
 
-def word(value: int) -> bytes:
-    return (value % (2**256)).to_bytes(32, "big")
+def word(value: int | U256) -> bytes:
+    return (int(value) % (2**256)).to_bytes(32, "big")
 
 
 def execute(state: TransactionState, fork: Fork, call: Call) -> Observation:

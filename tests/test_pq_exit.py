@@ -26,10 +26,10 @@ from ethereum_types.numeric import U64, U256, Uint
 from system_contracts import CONTRACTS, Fork
 from system_contracts.drafts.validators import pq_validator_exit as pq
 from system_contracts.eels import Contract, installed
-from system_contracts.primitives import SYSTEM_ADDRESS, word
+from system_contracts.primitives import SYSTEM_ADDRESS
 
 from .conftest import CODE, OTHER, USER, new_state
-from .helpers import Call, message_for
+from .helpers import Call, message_for, word
 
 VECTORS = json.loads(
     (Path(__file__).parent / "fixtures/pq_exit_vectors.json").read_text()
@@ -171,7 +171,7 @@ def test_inhibit_drain_reenable_and_fee_decay():
     for _ in range(16):
         assert run(state, data, value=10).error is None
     assert isinstance(run(state, data, value=10).error, Revert)
-    assert run(state).return_data == word(pq.request_fee(0, 16))
+    assert run(state).return_data == word(pq.request_fee(U256(0), U256(16)))
     output = run(state, b"disable", caller=SYSTEM_ADDRESS)
     assert len(output.return_data) == 16 * 60
     assert load(state, 0) == pq.EXCESS_INHIBITOR
@@ -249,7 +249,7 @@ def test_fee_rolls_forward_without_mutating_on_query():
     store(state, pq.LAST_BLOCK_SLOT, 10)
     before = copy_tx_state(state)
     # A read at block 12 decays (34 + 16) by 2 * 2, but writes nothing.
-    fee = pq.request_fee(46, 0)
+    fee = pq.request_fee(U256(46), U256(0))
     assert run(state, block=12).return_data == word(fee)
     assert state == before
     assert run(state, request(), value=fee, block=12).error is None

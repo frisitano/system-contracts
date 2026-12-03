@@ -78,8 +78,9 @@ Request decoders validate byte lengths before constructing EELS fixed-size
 fields (`Bytes32`, `Bytes48`, `Bytes96`, `U64`). Handlers annotate amounts in
 gwei, payments in wei, keys, hashes, outputs and collections explicitly. These
 width constraints do not establish cryptographic validity or CL authorization.
-Queue/index intermediates retain explicit `int` annotations and modulo-word
-operations to preserve wrapping behavior rather than introduce checked overflow.
+EVM storage words and arithmetic use `U256` with explicit wrapping operations.
+Host loop counts, byte offsets and gas retain their appropriate `int`/`Uint`
+types; ring indexing and zero-clamped fee decay keep their distinct semantics.
 
 ## Execution and assurance
 

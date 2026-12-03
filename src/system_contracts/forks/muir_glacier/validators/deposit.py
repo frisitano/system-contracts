@@ -37,9 +37,9 @@ ADDRESS = Address(bytes.fromhex("00000000219ab540356cbb839cbe05303d7705fa"))
 # Storage: frontier branches[0..31], deposit_count[32], zero_hashes[33..64].
 # A frontier branch summarizes a completed subtree; zero hashes fill its peers.
 TREE_DEPTH = 32
-COUNT_SLOT = 32
-ZERO_HASHES_SLOT = 33
-MAX_DEPOSIT_COUNT = 2**TREE_DEPTH - 1
+COUNT_SLOT = U256(32)
+ZERO_HASHES_SLOT = U256(33)
+MAX_DEPOSIT_COUNT = U256(2**TREE_DEPTH - 1)
 GWEI = 10**9
 DEPOSIT = bytes.fromhex("22895118")
 GET_ROOT = bytes.fromhex("c5f2892f")
@@ -116,17 +116,21 @@ def get_deposit_root(evm: Evm) -> bytes:
     lists with identical padded tree content but different lengths.
     """
     node: Bytes32 = Bytes32(bytes(32))
-    count: int = read_storage(evm, COUNT_SLOT)
-    size: int = count
+    count: U256 = read_storage(evm, COUNT_SLOT)
+    size: U256 = count
     for height in range(TREE_DEPTH):
-        if size & 1:
-            node = hash_pair(word(read_storage(evm, height)) + node)
+        if size & U256(1):
+            node = hash_pair(word(read_storage(evm, U256(height))) + node)
         else:
             node = hash_pair(
-                node + word(read_storage(evm, ZERO_HASHES_SLOT + height))
+                node + word(read_storage(evm, ZERO_HASHES_SLOT + U256(height)))
             )
-        size //= 2
-    return hash_pair(node + (count % 2**64).to_bytes(8, "little") + bytes(24))
+        size //= U256(2)
+    return hash_pair(
+        node
+        + U64.from_be_bytes(count.to_be_bytes32()[-8:]).to_le_bytes8()
+        + bytes(24)
+    )
 
 
 def deposit(evm: Evm) -> bytes:
@@ -143,10 +147,12 @@ def deposit(evm: Evm) -> bytes:
     require(value % GWEI == 0, "deposit value not multiple of gwei")
     amount: int = value // GWEI
     require(amount < 2**64, "deposit value too high")
-    count: int = read_storage(evm, COUNT_SLOT)
+    count: U256 = read_storage(evm, COUNT_SLOT)
     amount_gwei: U64 = U64(amount)
     amount_bytes: Bytes8 = amount_gwei.to_le_bytes8()
-    index_bytes: Bytes8 = U64(count % 2**64).to_le_bytes8()
+    index_bytes: Bytes8 = U64.from_be_bytes(
+        count.to_be_bytes32()[-8:]
+    ).to_le_bytes8()
     require_writable(evm)
     evm.logs += (
         Log(
@@ -170,14 +176,14 @@ def deposit(evm: Evm) -> bytes:
     require(node == supplied_root, "deposit data root mismatch")
     require(count < MAX_DEPOSIT_COUNT, "Merkle tree full")
     # Carry through completed subtrees until the first free frontier branch.
-    count += 1
+    count = count.wrapping_add(U256(1))
     write_storage(evm, COUNT_SLOT, count)
     for height in range(TREE_DEPTH):
-        if count & 1:
-            write_storage(evm, height, int.from_bytes(node))
+        if count & U256(1):
+            write_storage(evm, U256(height), U256.from_be_bytes(node))
             return b""
-        node = hash_pair(word(read_storage(evm, height)) + node)
-        count //= 2
+        node = hash_pair(word(read_storage(evm, U256(height))) + node)
+        count //= U256(2)
     raise AssertionError("unreachable frontier height")
 
 
@@ -192,12 +198,16 @@ def dispatch(evm: Evm) -> bytes:
     if selector == GET_ROOT:
         return get_deposit_root(evm)
     if selector == GET_COUNT:
-        count: U64 = U64(read_storage(evm, COUNT_SLOT) % 2**64)
+        count: U64 = U64.from_be_bytes(
+            read_storage(evm, COUNT_SLOT).to_be_bytes32()[-8:]
+        )
         return encode_bytes((count.to_le_bytes8(),))
     if selector == SUPPORTS_INTERFACE:
         require(len(evm.message.data) >= 36, "ABI bytes4 truncated")
         interface: Bytes4 = Bytes4(evm.message.data[4:8])
-        return word(int(interface in (SUPPORTS_INTERFACE, DEPOSIT_INTERFACE)))
+        return word(
+            U256(int(interface in (SUPPORTS_INTERFACE, DEPOSIT_INTERFACE)))
+        )
     require(False, "unknown selector")
     return b""
 

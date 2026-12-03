@@ -32,7 +32,7 @@ def dispatch(evm: Evm) -> bytes:
     fee_wei: U256 = U256(get_fee(evm, TARGET_REQUESTS_PER_BLOCK))
     if not evm.message.data:
         require(evm.message.value == 0, "fee query cannot receive value")
-        return word(int(fee_wei))
+        return word(fee_wei)
     require(len(evm.message.data) == 48, "input must be 48 bytes")
     public_key: Bytes48 = Bytes48(evm.message.data)
     paid_wei: U256 = evm.message.value

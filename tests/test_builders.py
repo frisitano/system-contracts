@@ -273,7 +273,7 @@ def test_empty_system_call_resets_inhibitor_without_adding_count(module):
 def test_fee_word_addition_wrap(module):
     def prepare(state):
         ctx = Storage(state, Call(module.ADDRESS, USER))
-        ctx.sstore(0, INHIBITOR - 1)
+        ctx.sstore(0, INHIBITOR - U256(1))
         ctx.sstore(1, module.TARGET_REQUESTS_PER_BLOCK + 3)
 
     _, results = compare([Call(module.ADDRESS, USER)], prepare)

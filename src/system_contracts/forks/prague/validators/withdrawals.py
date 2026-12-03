@@ -71,7 +71,7 @@ def dispatch(evm: Evm) -> bytes:
     if not evm.message.data:
         require(evm.message.value == 0, "fee query cannot receive value")
         fee_wei: U256 = U256(get_fee(evm))
-        return word(int(fee_wei))
+        return word(fee_wei)
     return add_withdrawal_request(evm)
 
 
