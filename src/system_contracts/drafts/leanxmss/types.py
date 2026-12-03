@@ -9,6 +9,10 @@ XmssVerifier = Callable[[bytes, bytes, bytes], bool]
 
 
 class XmssSignature(FixedBytes):
-    """Opaque leanXMSS signature; possession and leaf policy are separate."""
+    """2404 bytes: leaf index4 plus two 1200-byte layer signatures.
+
+    Each layer contains randomizer16, 58 chain values of 16 bytes and
+    16 authentication nodes of 16 bytes. Width alone proves no validity.
+    """
 
     LENGTH = SIGNATURE_LENGTH

@@ -1,12 +1,15 @@
 """Verify two-layer leanXMSS signatures.
 
-A public key contains a 16-byte root and 16-byte hash parameter. Verification
-reconstructs the signature's hash chains and authentication paths, then
-compares the resulting root with the public key. The general verifier accepts
-uint32 leaf indices and returns a boolean. The contract entry point accepts
-a 32-byte key, 32-byte message and 2404-byte signature. It requires leaf zero
-and returns a 32-byte value of one on success. Invalid input or signatures
-cause a revert. Verification performs no storage writes.
+A public key contains a 16-byte root and a 16-byte public hash parameter.
+Internal hash outputs are 16 bytes (128 bits), obtained by retaining the
+first 16 bytes of Keccak-256. This width is not a claimed security level.
+Verification reconstructs the signature's hash chains and authentication
+paths, then compares the resulting root with the public key. The general
+verifier accepts uint32 leaf indices and returns a boolean. The contract
+entry point accepts a 32-byte key, 32-byte message and 2404-byte signature.
+It requires leaf zero and returns a 32-byte value of one on success.
+Invalid input or signatures cause a revert. Verification performs no
+storage writes.
 """
 
 from ethereum.crypto.hash import keccak256
@@ -24,7 +27,13 @@ ZERO_WORD = U256(0)
 
 
 class XmssHash(FixedBytes):
-    """Sixteen-byte XMSS hash/parameter using the EELS fixed-byte model."""
+    """128-bit hash output or public parameter, not a security claim.
+
+    Merkle nodes, chain values and message digests share this byte width.
+    The public parameter has the same width but is not itself a digest.
+    The verifier accepts a 32-byte application message; each layer hashes
+    its domain-separated message input to a 16-byte digest.
+    """
 
     LENGTH = 16
 
@@ -100,7 +109,12 @@ def _address(
     step: U256 = ZERO_WORD,
     level: U256 = ZERO_WORD,
 ) -> bytes:
-    """Encode P | A: parameter16, lo4 LE, hi3 LE, type/step1, zeros8."""
+    """Prefix hashes with public parameter16 and domain address16.
+
+    Address fields are lo4 LE, hi3 LE, type/step1 and zeros8. Layer,
+    key/position, operation kind and step/level separate hash contexts.
+    This hash-domain address is not an Ethereum account address.
+    """
     # Serialize bounded word fields in the little-endian address layout.
     lo: bytes = key.to_le_bytes32()[:4]
     hi: bytes = (level | (layer << U256(23))).to_le_bytes32()[:3]
