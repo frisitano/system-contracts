@@ -79,10 +79,6 @@ Small __init__ files avoid importing specs during resource lookup. Shared queue
 helpers stay at domain level. EIP/source links appear at the top of spec.py.
 Draft PQ has no fabricated runtime; its spec/interface are labelled experimental.
 
-Raw-calldata interface.sol files declare fallback(bytes), receiving the entire
-msg.data and returning raw bytes. Their generated ABI does not describe the
-packed fields: NatSpec explicitly records widths, byte order, ETH/value rules,
-public queries and privileged operations. Standard ABI encoding of a named
-function or a tuple would be incorrect for these entrypoints. Validator deposit
-retains its genuine selector/event ABI. Interface compilation validates syntax,
-not equivalence to the assembly runtime or its source compiler configuration.
+Only validator deposit has a Solidity interface, reflecting its genuine named
+ABI. Raw contracts have no selector-bearing interface; Python records and
+contract documentation specify their exact low-level calldata and returndata.

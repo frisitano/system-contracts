@@ -191,12 +191,10 @@ def test_normal_system_call_does_not_reset_admission_fee_state():
     assert run(state, block=11).return_data == word(1)
 
 
-def test_static_and_missing_or_unavailable_verifier_fail_closed():
+def test_static_and_unavailable_verifier_fail_closed():
     state = setup()
     call = Call(ADDRESS, USER, request(), value=U256(1))
     before = copy_tx_state(state)
-    with pytest.raises(TypeError):
-        pq.execute(None)
 
     def unavailable(key, message, signature):
         raise RuntimeError("native verifier not supplied")
@@ -290,3 +288,17 @@ def test_leaf_rejected_before_verifier_even_if_callback_accepts():
         verify_xmss=unexpected_verification,
     )
     assert isinstance(result.error, Revert) and state == before
+
+
+def test_default_python_dependency_verifies_published_leaf_one_exit():
+    state = setup()
+    call = Call(ADDRESS, USER, request(), value=U256(1))
+    message = message_for(state, call)
+    message.block_env.chain_id = U64(CHAIN_ID)
+    message.code = b""
+    with installed(
+        Fork.PRAGUE, {ADDRESS: Contract(pq.execute, b"")}, verify=False
+    ):
+        result = interpreter.process_message_call(message)
+    assert result.error is None
+    assert result.logs[0].data == bytes(USER) + request()[:40]

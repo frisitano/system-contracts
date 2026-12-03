@@ -29,12 +29,44 @@ the same files as package resources; no Python bytecode literals are maintained.
 No eth-abi implementation is vendored; Solidity-specific admission bounds remain
 explicit in the deposit specification.
 
-Authored interface.sol files describe existing call surfaces; they do not
-produce the pinned runtimes. Raw contracts expose fallback, not invented ABI
-selectors. Deposit ABI declarations follow its CC0 canonical source.
+The deposit interface.sol describes its genuine CC0 callable/event ABI and did
+not generate the canonical runtime. Raw contracts use Python/docs directly.
 
-The validator PQ preregistration reference translates MIT-marked
-`PQValidatorRegistration.sol`, `RegistrationQueue.sol` and `RequestQueue.sol`
-from the same PR14 revision. Upstream proof tuples and exact source hashes
-are recorded in `tests/fixtures/pq_registration_sources.json`. These tests
-recognize fixtures; they do not implement XMSS verification.
+Preregistration now follows MIT-licensed sys-asm PR60 at
+`032311a17d2478576c7711006380c3876cba534d`, with runtime equality to EELS PR4084
+at `dc9cc667f4e23a0bd2d1506175e8c776f81143b4`. Its older proof-vector witness
+remains separately pinned in `pq_registration_sources.json`.
+
+The Python leanXMSS translation follows the MIT-marked LeanXmssReference.sol
+from ethereum/leanxmss-evm-verifier at
+`cf5af0a662371f748bee3e9d3111ff7c406b4219`. Its runtime is that repository's
+copy of sys-asm's leaf-zero test wrapper, not newly compiled production code.
+`leanxmss_sources.json` records source/runtime hashes, and
+`leanxmss_vectors.json` records the 106 upstream YAML cases, their paths and
+hashes. Upstream malformed-input null outcomes become false in our boolean API;
+source outcomes are preserved in the fixtures. Attribution and MIT permissions
+are retained below for these source-derived definitions and runtime artifacts.
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.

@@ -10,9 +10,8 @@ leaf 1. The signed digest excludes the relayer address, so another EL account
 can submit the same valid proof; CL registered-key matching and exit
 eligibility
 remain mandatory. The queue retains only caller/index/key, not the large proof.
-The verifier callback is required and has no permissive fallback. This
-reference
-supplies no native XMSS implementation or allocated/deployed address.
+The default verifier is the tested Python leanXMSS reference; injection is
+explicitly supported. No allocated/deployed exit address is supplied.
 """
 
 from collections.abc import Callable
@@ -23,6 +22,7 @@ from ethereum.forks.prague.vm import Evm
 from ethereum_types.bytes import Bytes4, Bytes32, FixedBytes
 from ethereum_types.numeric import U64, U256
 
+from ....cryptography.leanxmss.spec import verify as verify_xmss_default
 from ....packed import PackedRecord
 from ....primitives import (
     SYSTEM_ADDRESS,
@@ -33,7 +33,7 @@ from ....primitives import (
     write_storage,
 )
 
-# Inject an actual native verifier; this reference supplies no default.
+# Callers may override the tested Python reference with another verifier.
 XmssVerifier = Callable[[bytes, bytes, bytes], bool]
 EXIT_DOMAIN = bytes(keccak256(b"leanXMSS voluntary exit v1"))
 EXIT_LEAF_INDEX = 1
@@ -55,7 +55,7 @@ SOURCE_REVISION = "593b5927a228ccc59fcdff11a4934e50e52e0afc"
 
 
 class XmssSignature(FixedBytes):
-    """Opaque PR14 proof bytes; fixed width does not verify the proof."""
+    """Opaque PR14 proof bytes; fixed width alone does not verify them."""
 
     LENGTH = SIGNATURE_LENGTH
 
@@ -189,7 +189,7 @@ def process_system_call(evm: Evm) -> bytes:
     return b"".join(records)
 
 
-def execute(evm: Evm, verify_xmss: XmssVerifier) -> None:
+def execute(evm: Evm, verify_xmss: XmssVerifier = verify_xmss_default) -> None:
     """Dispatch system drain, fee query or signed exit admission."""
     if evm.message.caller == SYSTEM_ADDRESS:
         evm.output = process_system_call(evm)

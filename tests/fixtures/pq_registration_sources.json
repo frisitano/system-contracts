@@ -1,24 +1,41 @@
 {
-  "repository": "https://github.com/ethereum/leanxmss-evm-verifier",
-  "revision": "593b5927a228ccc59fcdff11a4934e50e52e0afc",
-  "pull_request": 14,
-  "sources": [
-    {
-      "path": "contracts/src/PQValidatorRegistration.sol",
-      "sha256": "91d70ff33fcfeb9657908a405c386e7e39b4034f92a06eab152e062c69c58632"
-    },
-    {
-      "path": "contracts/src/RegistrationQueue.sol",
-      "sha256": "f4408d61fbfa8f3b2dac8749881a7fe3df51158791621ae01797c8957eeb05fa"
-    },
-    {
-      "path": "contracts/src/RequestQueue.sol",
-      "sha256": "f74c5ef148f1b0264c4796b90d9f8bceefdee077931bc88859b577314b265ad3"
-    },
-    {
-      "path": "contracts/test/vectors/leanxmss_pop.json",
-      "sha256": "206dade23e6f4fb3e8a6f6a096b2dd83d1290967e3ff80b278316bf5e004ad5e"
-    }
-  ],
-  "classification": "draft validator registration; fixture recognition is not cryptographic verification"
+  "implementation": {
+    "repository": "https://github.com/ethereum/sys-asm",
+    "pull_request": 60,
+    "revision": "032311a17d2478576c7711006380c3876cba534d",
+    "sources": [
+      {
+        "path": "src/pq_validator_registrations/main.eas",
+        "sha256": "292acca4c76a859f8c9f3bc9330b4a94d44e78ec03ffb13fb460fa2a17d7f04a"
+      },
+      {
+        "path": "src/common/leanxmss.eas",
+        "sha256": "11e6b2eca65dcf90961379bfc112d9675f69ade974c3095406f6fad230dca5ff"
+      },
+      {
+        "path": "bytecode/pq_validator_registrations/main.hex",
+        "sha256": "b16197c6eb39202f5be17aa639b9bc9f3ba16ea79284d54519d0869269a38554"
+      }
+    ]
+  },
+  "integration": {
+    "repository": "https://github.com/ethereum/execution-specs",
+    "pull_request": 4084,
+    "revision": "dc9cc667f4e23a0bd2d1506175e8c776f81143b4",
+    "runtime_sha256": "97ea550972a387fdebe1267137505eddc8078f61d225edf9567a2fd1cbb0336b",
+    "runtime_path": "packages/testing/src/execution_testing/forks/forks/eips/bogota/contracts/pq_validator_registrations.bin",
+    "matches_sysasm_runtime": true
+  },
+  "proof_vectors": {
+    "repository": "https://github.com/ethereum/leanxmss-evm-verifier",
+    "revision": "593b5927a228ccc59fcdff11a4934e50e52e0afc",
+    "path": "contracts/test/vectors/leanxmss_pop.json",
+    "sha256": "206dade23e6f4fb3e8a6f6a096b2dd83d1290967e3ff80b278316bf5e004ad5e"
+  },
+  "eip_text": {
+    "repository": "https://github.com/ethereum/EIPs",
+    "revision": "d62cd56be2b898ec187d4d215d20c07b052a78bb",
+    "note": "Older rules differ: do not equate this text snapshot with current sys-asm/EELS implementation."
+  },
+  "classification": "draft runtime, not mainnet deployment; selected differential tests are not universal equivalence proof"
 }

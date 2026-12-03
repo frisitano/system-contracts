@@ -1,0 +1,28 @@
+{
+  "repository": "https://github.com/ethereum/leanxmss-evm-verifier",
+  "revision": "cf5af0a662371f748bee3e9d3111ff7c406b4219",
+  "sources": [
+    {
+      "path": "contracts/test/helpers/LeanXmssReference.sol",
+      "sha256": "cfb32ca8198eb82315caaa87192fcedc0701be1029c1dc0f10d9e66251b4715a"
+    },
+    {
+      "path": "contracts/src/LeanXmss.sol",
+      "sha256": "759c5233a6d1087134bec706ae5f5c258a61d45c76932edfdadf935cdffdcd9e"
+    },
+    {
+      "path": "contracts/test/vectors/sys-asm/leanxmss_test/main.hex",
+      "sha256": "f5882df6fcfa380e84934eb12a85c5e7dbc72eb898fb0e4720806308d31d30da"
+    }
+  ],
+  "runtime_origin": {
+    "repository": "https://github.com/ethereum/sys-asm",
+    "revision": "032311a17d2478576c7711006380c3876cba534d",
+    "source": "src/common/leanxmss_test.eas",
+    "source_sha256": "b9c5736a4ed383f35058c3cf8090a3e29e3a9833a2fd27a484db5a6bbb3a10ab",
+    "scope": "test wrapper only, leaf0, raw key32/message32/signature2404, returns word1 or reverts; not deployed"
+  },
+  "python_scope": "two-layer reference, any uint32 leaf; execute enforces leaf0 to match runtime",
+  "licence": "MIT",
+  "vectors": "106 upstream cases retained with path and source hash in leanxmss_vectors.json"
+}

@@ -7,6 +7,7 @@ XMSS implementation, and these tests establish no cryptographic correctness.
 import json
 from dataclasses import replace
 from functools import partial
+from importlib.resources import files
 from pathlib import Path
 
 import pytest
@@ -14,14 +15,13 @@ from ethereum.forks.prague.state_tracker import (
     copy_tx_state,
     get_account,
     get_storage,
-    set_account,
     set_storage,
 )
 from ethereum.forks.prague.vm import interpreter
 from ethereum.forks.prague.vm.exceptions import Revert, WriteInStaticContext
-from ethereum.state import EMPTY_CODE_HASH, Account, Address
+from ethereum.state import Address
 from ethereum_types.bytes import Bytes32, Bytes48
-from ethereum_types.numeric import U64, U256, Uint
+from ethereum_types.numeric import U64, U256
 
 from system_contracts import CONTRACTS, Fork
 from system_contracts.drafts.validators.pq_validator_registration import (
@@ -41,11 +41,16 @@ VECTORS = json.loads(
 # An arbitrary test address, not an allocation or deployment claim.
 ADDRESS = Address(b"\xba" * 20)
 CHAIN_ID = U256(VECTORS["chainId"])
+RUNTIME = bytes.fromhex(
+    files("system_contracts.drafts.validators.pq_validator_registration")
+    .joinpath("runtime.hex")
+    .read_text()
+)
 
 
 @pytest.fixture(autouse=True)
 def draft_code(monkeypatch):
-    monkeypatch.setitem(CODE, ADDRESS, b"")
+    monkeypatch.setitem(CODE, ADDRESS, RUNTIME)
 
 
 def decode_hex(value):
@@ -73,18 +78,23 @@ def fixture_verifier(key, message, signature):
 
 
 def setup():
-    state = new_state()
-    set_account(state, ADDRESS, Account(Uint(1), U256(0), EMPTY_CODE_HASH))
-    return state
+    return new_state()
 
 
-def invoke(state, call, *, chain_id=CHAIN_ID, verify_xmss=fixture_verifier):
+def invoke(
+    state,
+    call,
+    *,
+    chain_id=CHAIN_ID,
+    verify_xmss=fixture_verifier,
+    oracle=False,
+):
     message = message_for(state, call)
     message.block_env.chain_id = U64(chain_id)
-    message.code = b""
+    message.code = RUNTIME
     handler = partial(pq.execute, verify_xmss=verify_xmss)
     with installed(
-        Fork.PRAGUE, {ADDRESS: Contract(handler, b"")}, verify=False
+        Fork.PRAGUE, {ADDRESS: Contract(handler, RUNTIME)}, verify=oracle
     ):
         return interpreter.process_message_call(message)
 
@@ -120,10 +130,10 @@ def test_admission_layout_log_relay_and_replay():
     assert result.error is None
     assert result.logs[0].data == bytes(USER) + data[:112]
     assert len(result.logs[0].data) == 132
-    assert load(state, 1) == 1 and load(state, 3) == 1 and load(state, 4) == 1
-    assert load(state, 5) == int.from_bytes(USER, "big")
-    assert word(load(state, 6)) == data[:32]
-    assert word(load(state, 7)) == data[32:64]
+    assert load(state, 1) == 1 and load(state, 3) == 1
+    assert load(state, 4) == int.from_bytes(USER, "big")
+    assert word(load(state, 5)) == data[:32]
+    assert word(load(state, 6)) == data[32:64]
     # Relay/replay is allowed; CL key and eligibility checks are separate.
     assert run(state, data, caller=OTHER, value=1).error is None
     drained = run(state, caller=SYSTEM_ADDRESS)
@@ -133,7 +143,7 @@ def test_admission_layout_log_relay_and_replay():
     )
     assert len(drained.return_data) == 264
     assert load(state, 2) == 0 and load(state, 3) == 0
-    assert load(state, 5) != 0  # Draining preserves stale record slots.
+    assert load(state, 4) != 0  # Draining preserves stale record slots.
 
 
 @pytest.mark.parametrize("size", [0, 1, 2515, 2517])
@@ -170,38 +180,34 @@ def test_other_chain_rejected():
     assert isinstance(result.error, Revert) and state == before
 
 
-def test_inhibit_drain_reenable_and_admission_cap():
+def test_inhibit_drain_reenable_and_no_256_admission_cap():
     state = setup()
-    store(state, pq.COUNT_SLOT, 255)
-    store(state, pq.LAST_BLOCK_SLOT, 1)
-    fee = pq.request_fee(U256(0), U256(255))
-    assert run(state, request(), value=fee).error is None
-    assert load(state, pq.COUNT_SLOT) == 256
-    assert isinstance(run(state, request(), value=int(fee) * 2).error, Revert)
+    store(state, pq.COUNT_SLOT, 256)
+    assert run(state, request(), value=1).error is None
+    assert load(state, pq.COUNT_SLOT) == 257
     output = run(state, b"disable", caller=SYSTEM_ADDRESS)
     assert len(output.return_data) == 132
     assert load(state, 0) == pq.EXCESS_INHIBITOR
+    assert load(state, 1) == 0
     assert isinstance(run(state).error, Revert)
     assert run(state, caller=SYSTEM_ADDRESS).error is None
     assert load(state, 0) == 0 and load(state, 1) == 0
-    assert run(state, request(), value=1, block=2).error is None
-    assert isinstance(run(state, value=1).error, Revert)
+    assert run(state, request(), value=1).error is None
 
 
-def test_normal_system_call_does_not_reset_admission_fee_state():
+def test_system_call_updates_fee_state_and_resets_count():
     state = setup()
-    assert run(state, request(), value=1, block=10).error is None
-    assert run(state, caller=SYSTEM_ADDRESS, block=10).error is None
-    assert load(state, 1) == 1 and load(state, 4) == 10
-    assert run(state, block=11).return_data == word(1)
+    store(state, pq.EXCESS_SLOT, 34)
+    store(state, pq.COUNT_SLOT, 600)
+    assert run(state, caller=SYSTEM_ADDRESS).error is None
+    assert load(state, pq.EXCESS_SLOT) == 122
+    assert load(state, pq.COUNT_SLOT) == 0
 
 
-def test_static_and_missing_or_unavailable_verifier_fail_closed():
+def test_static_and_unavailable_verifier_fail_closed():
     state = setup()
     call = Call(ADDRESS, USER, request(), value=U256(1))
     before = copy_tx_state(state)
-    with pytest.raises(TypeError):
-        pq.execute(None)
 
     def unavailable(key, message, signature):
         raise RuntimeError("native verifier not supplied")
@@ -247,20 +253,18 @@ def test_underpayment_reverts_before_verification_and_overpay_is_retained():
     assert get_account(state, USER).balance == initial_balance - 17
 
 
-def test_fee_rolls_forward_without_mutating_on_query():
+def test_fee_does_not_decay_with_block_number_or_mutate_on_query():
     state = setup()
-    store(state, pq.EXCESS_SLOT, 340)
-    store(state, pq.COUNT_SLOT, 128)
-    store(state, pq.LAST_BLOCK_SLOT, 10)
+    store(state, pq.EXCESS_SLOT, 34)
+    store(state, pq.COUNT_SLOT, 550)
     before = copy_tx_state(state)
-    # A read decays (340 + 128) by 128 * 2 without writing.
-    fee = pq.request_fee(U256(212), U256(0))
+    fee = pq.request_fee(U256(34), U256(550))
     assert run(state, block=12).return_data == word(fee)
+    assert run(state, block=100).return_data == word(fee)
     assert state == before
-    assert run(state, request(), value=fee, block=12).error is None
-    assert load(state, pq.EXCESS_SLOT) == 212
-    assert load(state, pq.COUNT_SLOT) == 1
-    assert load(state, pq.LAST_BLOCK_SLOT) == 12
+    assert run(state, request(), value=fee, block=100).error is None
+    assert load(state, pq.EXCESS_SLOT) == 34
+    assert load(state, pq.COUNT_SLOT) == 551
 
 
 def test_fifo_drains_at_most_1024_and_retains_remaining_request():
@@ -268,7 +272,7 @@ def test_fifo_drains_at_most_1024_and_retains_remaining_request():
     payload = request()[:112]
     record = bytes(USER) + payload
     for index in range(1025):
-        slot = 5 + index * 5
+        slot = 4 + index * 5
         store(state, slot, int.from_bytes(USER, "big"))
         for offset in range(4):
             store(
@@ -323,7 +327,7 @@ def test_all_four_input_words_are_retained_without_signature():
     payload = data[:112]
     for offset in range(4):
         expected = payload[32 * offset : 32 * (offset + 1)].ljust(32, b"\0")
-        assert word(load(state, 6 + offset)) == expected
+        assert word(load(state, 5 + offset)) == expected
     assert pq.PQRegistrationRequest.byte_length() == 2516
     assert (
         pq.PQRegistrationRequest.decode(data, byteorder="big").encode(
@@ -331,3 +335,67 @@ def test_all_four_input_words_are_retained_without_signature():
         )
         == data
     )
+
+
+def test_fixed_pre_fork_fee_and_first_system_call_transition():
+    state = setup()
+    store(state, pq.EXCESS_SLOT, pq.PRE_FORK)
+    store(state, pq.COUNT_SLOT, 10000)
+    assert run(state).return_data == word(pq.PRE_FORK_FEE)
+    assert isinstance(run(state, request(), value=1).error, Revert)
+    assert run(state, request(), value=pq.PRE_FORK_FEE).error is None
+    assert load(state, pq.COUNT_SLOT) == 10001
+    assert run(state, caller=SYSTEM_ADDRESS).error is None
+    assert load(state, pq.EXCESS_SLOT) == load(state, pq.COUNT_SLOT) == 0
+    assert run(state).return_data == word(1)
+
+
+@pytest.mark.parametrize("index", [0, 1, 2])
+def test_selected_proofs_and_queue_effects_match_sysasm_bytecode(index):
+    state = setup()
+    data = request(index)
+    # The oracle executes the actual inlined verifier for these tuples.
+    assert run(state, data, value=1, oracle=True).error is None
+    assert (
+        run(state, caller=SYSTEM_ADDRESS, oracle=True).return_data
+        == bytes(USER) + data[:112]
+    )
+    assert (
+        run(state, b"disable", caller=SYSTEM_ADDRESS, oracle=True).error
+        is None
+    )
+    assert isinstance(run(state, oracle=True).error, Revert)
+    assert run(state, caller=SYSTEM_ADDRESS, oracle=True).error is None
+
+
+@pytest.mark.parametrize(
+    "excess,count",
+    [
+        (0, 550),
+        (34, 600),
+        (2**256 - 2, 600),
+        (2**256 - 1, 600),
+        (2**256 - 10, 20),
+    ],
+)
+def test_fee_and_system_state_boundary_cases_match_bytecode(excess, count):
+    state = setup()
+    store(state, pq.EXCESS_SLOT, excess)
+    store(state, pq.COUNT_SLOT, count)
+    # Avoid astronomical dynamic fee computation on arbitrary huge excess.
+    assert run(state, caller=SYSTEM_ADDRESS, oracle=True).error is None
+    assert load(state, pq.COUNT_SLOT) == 0
+    assert run(state, oracle=True).error is None
+
+
+def test_default_python_dependency_matches_inlined_verifier():
+    state = setup()
+    call = Call(ADDRESS, USER, request(), value=U256(1))
+    message = message_for(state, call)
+    message.block_env.chain_id = U64(CHAIN_ID)
+    with installed(
+        Fork.PRAGUE, {ADDRESS: Contract(pq.execute, RUNTIME)}, verify=True
+    ):
+        result = interpreter.process_message_call(message)
+    assert result.error is None
+    assert result.logs[0].data == bytes(USER) + request()[:112]

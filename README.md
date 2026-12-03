@@ -33,8 +33,9 @@ system-hook activation. The references do not implement full block processing.
 The [PQ voluntary-exit draft](docs/drafts/pq-validator-exit.md) and
 [PQ validator preregistration draft](docs/drafts/pq-validator-registration.md)
 are opt-in,
-separate from deployed coverage, with a mandatory external XMSS verifier.
-No cryptographic verification implementation is supplied.
+separate from deployed coverage. Both use the tested Python
+[leanXMSS dependency](docs/contracts/leanxmss.md), with explicit overrides.
+Its separate runtime is an upstream test wrapper, not a deployed contract.
 
 Unchanged contracts have one definition under their deployment-era fork; later
 registries reuse it. Validator deposit was deployed during Muir Glacier on
@@ -50,25 +51,18 @@ under `drafts/validators`; grouping it does not imply deployment or activation.
 ## Contract packages
 
 Each deployed contract has its own package within its fork/domain, containing
-`spec.py`, `interface.sol`, `runtime.hex` and a small `__init__.py`. Later fork
-registries import the same original spec. Module docstrings link to originating
-EIPs; deposit and experimental PQ definitions identify their canonical sources
-without inventing a single originating EIP.
+`spec.py`, `runtime.hex` and a small `__init__.py`. Later fork registries reuse
+unchanged specs. Docstrings link to originating EIPs or canonical sources.
+Only validator deposit includes `interface.sol`: it has a genuine selector-based
+ABI and event. Raw-calldata contracts are described directly by Python schemas
+and wire-format documentation, without fallback-only Solidity interfaces.
 
-`bytecode.py` reads colocated runtime data with `importlib.resources`, identically
-in a checkout and installed wheel. Interfaces did not generate these canonical
-bytes. Only runtime is retained; constructors are not synthesized. Provenance
-manifests and non-bytecode vectors remain under `tests/fixtures`. The PQ drafts
-have no pinned deployed runtimes and therefore no runtime.hex.
-
-Validator deposit's Solidity interface declares its existing ABI. Other `.sol`
-interfaces declare selectorless fallback entrypoints and document the exact
-packed public input, attached value and unwrapped raw output. Callers use
-low-level call/staticcall; named selector-bearing methods are not invented.
-These declarations document the call surface, not a replacement implementation;
-packed field layouts and protocol checks are described in NatSpec/spec.py,
-not encoded into a conventional named-function ABI. Privileged system paths are
-explicitly distinct from ordinary caller entry.
+`bytecode.py` loads the eight deployed runtimes with `importlib.resources`,
+identically in a checkout and installed wheel. Constructors are not synthesized.
+Preregistration additionally bundles its pinned experimental runtime; the
+leanXMSS dependency bundles an upstream leaf-zero-only test wrapper. Neither
+is added to the deployed runtime catalogue or fork registry. The older exit
+draft has no supplied runtime. Provenance remains in `tests/fixtures`.
 
 ## Run
 

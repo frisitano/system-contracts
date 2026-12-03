@@ -47,10 +47,11 @@ an exit already applied. Signers must not generate multiple signatures at leaf 1
 `execute(evm: Evm, verify_xmss) -> None`. It consumes an actual EELS frame
 and sets `evm.output`. The chain ID comes from
 `evm.message.block_env.chain_id`; caller, calldata, value, block number and
-static mode likewise come from the frame. Bind a real
-`verify_xmss(public_key, message, signature)` dependency explicitly.
-There is **no default verifier**; host exceptions propagate and a false result
-reverts. No available or formally verified native verifier is asserted here.
+static mode likewise come from the frame. Verification defaults to the tested
+[Python leanXMSS dependency](../contracts/leanxmss.md); an explicit
+`verify_xmss(public_key, message, signature)` override remains supported.
+Host exceptions propagate and false results revert. This is not a formally
+verified or production native implementation.
 
 The queue stores only caller20 + index8 + key32 (60 bytes), not the signature.
 It uses excess/count/head/tail/last-block slots 0/1/2/3/4 and three-slot records
@@ -68,8 +69,10 @@ and static writes raise EELS `WriteInStaticContext`.
 Tests use the PR's published exit vectors to check the exact digest, index/key/
 chain bindings, leaf rule, queue/log layout, fees, inhibition, relaying/replay,
 static rejection and rollback. Their fixture-only callback recognizes exact
-published tuples: **it is not an XMSS implementation** and establishes no
-cryptographic validity. Full native verification, gas/OOG parity, a differential
-Solidity execution replay and CL integration remain unperformed. The source
+published tuples: **it is not an XMSS implementation**. Separate tests check the real Python
+verifier against upstream cases, including these leaf-1 exit tuples. The bundled
+verifier runtime only supports leaf0, so it does not establish leaf-1 EVM parity.
+Gas/OOG parity, full exit Solidity differential replay and CL integration remain
+unperformed. The source
 proposal's fee/queue rules differ from the deployed Prague withdrawal queue;
 it is deliberately not routed through that contract's dispatcher.
