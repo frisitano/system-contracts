@@ -32,7 +32,7 @@ from .conftest import CODE, OTHER, USER, new_state
 from .helpers import Call, message_for, word
 
 VECTORS = json.loads(
-    (Path(__file__).parent / "fixtures/pq_exit_vectors.json").read_text()
+    (Path(__file__).parent / "fixtures/pq_exit_epoch_vectors.json").read_text()
 )
 # An arbitrary test address, not an allocation or deployment claim.
 ADDRESS = Address(b"\xba" * 20)
@@ -50,8 +50,9 @@ def decode_hex(value):
 
 def request(index=0):
     vector = VECTORS["exits"][index]
-    return (
-        vector["validatorIndex"].to_bytes(8, "big")
+    return bytes((pq.XMSS_SCHEME,)) + (
+        vector["epoch"].to_bytes(8, "little")
+        + vector["validatorIndex"].to_bytes(8, "little")
         + decode_hex(vector["xmssPubkey"])
         + decode_hex(vector["signature"])
     )
@@ -102,10 +103,10 @@ def store(state, slot, value):
 @pytest.mark.parametrize("index", [0, 1])
 def test_message_matches_published_vector(index):
     assert pq.EXIT_DOMAIN == decode_hex(VECTORS["exitDomain"])
-    assert pq.exit_message(CHAIN_ID, request(index)[:40]) == decode_hex(
+    assert pq.exit_message(CHAIN_ID, request(index)[1:49]) == decode_hex(
         VECTORS["exits"][index]["message"]
     )
-    assert int.from_bytes(request(index)[40:44], "little") == 1
+    assert int.from_bytes(request(index)[49:53], "little") == 1
 
 
 def test_admission_layout_log_relay_and_replay():
@@ -113,25 +114,34 @@ def test_admission_layout_log_relay_and_replay():
     data = request()
     result = run(state, data, value=1)
     assert result.error is None
-    assert result.logs[0].data == bytes(USER) + data[:40]
-    assert len(result.logs[0].data) == 60
+    assert (
+        result.logs[0].data
+        == bytes((pq.XMSS_SCHEME,)) + bytes(USER) + data[1:49]
+    )
+    assert len(result.logs[0].data) == 69
     assert load(state, 1) == 1 and load(state, 3) == 1 and load(state, 4) == 1
     assert load(state, 5) == int.from_bytes(USER, "big")
-    assert word(load(state, 6)) == data[:32]
-    assert word(load(state, 7)) == data[32:40].ljust(32, b"\0")
+    assert load(state, 6) == pq.XMSS_SCHEME
+    assert word(load(state, 7)) == data[1:33]
+    assert word(load(state, 8)) == data[33:49].ljust(32, b"\0")
     # Relay/replay is allowed; CL key and eligibility checks are separate.
     assert run(state, data, caller=OTHER, value=1).error is None
     drained = run(state, caller=SYSTEM_ADDRESS)
     assert (
         drained.return_data
-        == bytes(USER) + data[:40] + bytes(OTHER) + data[:40]
+        == bytes((pq.XMSS_SCHEME,))
+        + bytes(USER)
+        + data[1:49]
+        + bytes((pq.XMSS_SCHEME,))
+        + bytes(OTHER)
+        + data[1:49]
     )
-    assert len(drained.return_data) == 120
+    assert len(drained.return_data) == 138
     assert load(state, 2) == 0 and load(state, 3) == 0
     assert load(state, 5) != 0  # Draining preserves stale record slots.
 
 
-@pytest.mark.parametrize("size", [0, 1, 2443, 2445])
+@pytest.mark.parametrize("size", [0, 1, 2452, 2454])
 def test_bad_request_lengths(size):
     state = setup()
     before = copy_tx_state(state)
@@ -142,11 +152,15 @@ def test_bad_request_lengths(size):
     assert state == before
 
 
-@pytest.mark.parametrize("field", ["leaf", "index", "key", "signature"])
+@pytest.mark.parametrize(
+    "field", ["leaf", "epoch", "index", "key", "signature"]
+)
 def test_wrong_leaf_or_binding_reverts_atomically(field):
     state = setup()
     data = bytearray(request())
-    offset = {"leaf": 40, "index": 0, "key": 8, "signature": 100}[field]
+    offset = {"leaf": 49, "epoch": 1, "index": 9, "key": 17, "signature": 109}[
+        field
+    ]
     data[offset] ^= 1
     before = copy_tx_state(state)
     assert isinstance(run(state, bytes(data), value=2).error, Revert)
@@ -173,7 +187,7 @@ def test_inhibit_drain_reenable_and_fee_decay():
     assert isinstance(run(state, data, value=10).error, Revert)
     assert run(state).return_data == word(pq.request_fee(U256(0), U256(16)))
     output = run(state, b"disable", caller=SYSTEM_ADDRESS)
-    assert len(output.return_data) == 16 * 60
+    assert len(output.return_data) == 16 * 69
     assert load(state, 0) == pq.EXCESS_INHIBITOR
     assert isinstance(run(state).error, Revert)
     assert run(state, caller=SYSTEM_ADDRESS).error is None
@@ -263,11 +277,14 @@ def test_fifo_drains_at_most_16_and_retains_remaining_request():
         assert run(state, first, value=100, block=1).error is None
     assert run(state, second, caller=OTHER, value=100, block=2).error is None
     drained = run(state, caller=SYSTEM_ADDRESS, block=2)
-    assert drained.return_data == (bytes(USER) + first[:40]) * 16
+    assert (
+        drained.return_data
+        == (bytes((pq.XMSS_SCHEME,)) + bytes(USER) + first[1:49]) * 16
+    )
     assert load(state, pq.HEAD_SLOT) == 16
     assert load(state, pq.TAIL_SLOT) == 17
     assert run(state, caller=SYSTEM_ADDRESS, block=2).return_data == (
-        bytes(OTHER) + second[:40]
+        bytes((pq.XMSS_SCHEME,)) + bytes(OTHER) + second[1:49]
     )
     assert load(state, pq.HEAD_SLOT) == load(state, pq.TAIL_SLOT) == 0
 
@@ -275,7 +292,7 @@ def test_fifo_drains_at_most_16_and_retains_remaining_request():
 def test_leaf_rejected_before_verifier_even_if_callback_accepts():
     state = setup()
     bad_leaf = bytearray(request())
-    bad_leaf[40:44] = (0).to_bytes(4, "little")
+    bad_leaf[49:53] = (0).to_bytes(4, "little")
 
     def unexpected_verification(key, message, signature):
         raise AssertionError("leaf admission check must precede verifier")
@@ -301,4 +318,7 @@ def test_default_python_dependency_verifies_published_leaf_one_exit():
     ):
         result = interpreter.process_message_call(message)
     assert result.error is None
-    assert result.logs[0].data == bytes(USER) + request()[:40]
+    assert (
+        result.logs[0].data
+        == bytes((pq.XMSS_SCHEME,)) + bytes(USER) + request()[1:49]
+    )

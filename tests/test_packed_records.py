@@ -10,6 +10,7 @@ from ethereum_types.bytes import Bytes32, Bytes48, Bytes96
 from ethereum_types.numeric import U64, U256
 
 from system_contracts.drafts.validators.pq_exit.spec import (
+    BLSExitRequest,
     PQExitRequest,
 )
 from system_contracts.forks.amsterdam.builders.deposits.spec import (
@@ -80,7 +81,8 @@ def test_withdrawal_output_adds_caller_and_changes_only_amount_order() -> None:
         (WithdrawalRecord, 76),
         (ConsolidationRequest, 96),
         (ConsolidationRecord, 116),
-        (PQExitRequest, 2444),
+        (PQExitRequest, 2452),
+        (BLSExitRequest, 112),
     ],
 )
 def test_exact_lengths(record: type[PackedRecord], size: int) -> None:

@@ -34,9 +34,12 @@ The [PQ voluntary-exit draft](docs/drafts/pq-validator-exit.md) and
 [PQ validator preregistration draft](docs/drafts/pq-validator-registration.md)
 and [PQ builder registration draft](docs/drafts/pq-builder-registration.md)
 are opt-in,
-separate from deployed coverage. They use the tested Python
+separate from deployed coverage. XMSS paths use the tested Python
 [leanXMSS dependency](docs/drafts/leanxmss.md), with explicit overrides.
 Its separate runtime is an upstream test wrapper, not a deployed contract.
+The exit draft additionally transports original BLS signed exits for CL
+verification; XMSS v2 includes a signed earliest-valid epoch. These tags and
+queue records are local design extensions, not upstream PR14 behavior.
 
 Unchanged contracts have one definition under their deployment-era fork; later
 registries reuse it. Validator deposit was deployed during Muir Glacier on

@@ -1,78 +1,124 @@
-# Draft: PQ validator voluntary exits
+# Draft: BLS and XMSS voluntary-exit transport
 
-This is an **opt-in semantic reference**, not a deployed Ethereum contract or
-an activated fork. It translates Kevaundray's
-[PR #14](https://github.com/ethereum/leanxmss-evm-verifier/pull/14) at
-`593b5927a228ccc59fcdff11a4934e50e52e0afc`, specifically
-[`PQValidatorExit.sol`](https://github.com/ethereum/leanxmss-evm-verifier/blob/593b5927a228ccc59fcdff11a4934e50e52e0afc/contracts/src/PQValidatorExit.sol)
-and its
-[`RequestQueue.sol`](https://github.com/ethereum/leanxmss-evm-verifier/blob/593b5927a228ccc59fcdff11a4934e50e52e0afc/contracts/src/RequestQueue.sol)
-base. No address is allocated
-or added to the deployed-fork registry.
+`drafts/validators/pq_exit/spec.py` transports both schemes through one EL
+queue. This is a **local draft extension**, not an existing Ethereum interface
+or the exact behavior of
+[Kev's PR14](https://github.com/ethereum/leanxmss-evm-verifier/pull/14) at
+`593b5927a228ccc59fcdff11a4934e50e52e0afc`. That reference supplied the original
+XMSS exit intent and fee rules; the scheme tags, epoch-bearing XMSS v2 digest
+and six-slot queue below are new. No runtime, address, active fork or CL
+request-type allocation is supplied.
 
-## Request and authorization
+## Public calldata
 
-Raw calldata is exactly 2444 bytes:
+Both requests begin with one unsigned transport byte:
 
-```text
-validator_index: uint64 big-endian (8)
-xmss_public_key: bytes32 (32)
-leanXMSS signature: bytes2404 (2404)
-```
+| Field | BLS (`0x00`) | XMSS v2 (`0x01`) |
+|---|---|---|
+| Earliest-valid epoch | uint64 LE, 8 bytes | uint64 LE, 8 bytes |
+| Validator index | uint64 LE, 8 bytes | uint64 LE, 8 bytes |
+| Public key | Not included; CL looks up validator BLS key | XMSS key, 32 bytes |
+| Signature | 96 bytes | 2404 bytes, including leaf index |
+| Total including tag | **113 bytes** | **2453 bytes** |
 
-The signature must use **leaf 1**, encoded in its first four bytes little-endian,
-and verify under the submitted key over:
+No selector, ABI offsets, padding or caller-supplied length is accepted.
+Unknown tags and wrong exact body lengths revert. Empty public calldata with
+zero value remains a fee query; a tag-only call is not a query.
+
+The epoch is a lower bound on when CL processing may accept the exit, not the
+actual exit epoch. The CL still chooses scheduling/churn. EL admission does not
+compare either scheme's epoch with EL block number/time, and does not hold a
+request until its epoch. CL consumption must specify how early/ineligible or
+invalid requests are handled; that processing is not implemented here.
+
+## BLS: preserve the existing signed message
+
+After tag 0, the 112-byte body is the original fixed-size SSZ
+`SignedVoluntaryExit`: message `{epoch, validator_index}`, followed by its
+signature. No re-signing, supplied BLS public key, new digest or EL chain-ID
+binding is introduced. The signature and message are stored and forwarded
+byte-for-byte, including malformed cryptographic signatures of the right width.
+
+**The CL must verify BLS**, looking up the validator's registered BLS key and
+applying the existing Capella-domain signing-root rules of
+[EIP-7044](https://eips.ethereum.org/EIPS/eip-7044). That preserves usable
+pre-signed messages where CL scheme/migration policy and eligibility permit
+them. Retaining transport does not require the CL to accept BLS for validators
+that have migrated away from it. The EL does not authenticate BLS cryptography
+or claim that a submitted index belongs to its caller.
+
+## XMSS v2: verify possession of the exit authority in EL
+
+The XMSS signature must use leaf 1 (its first four bytes are little-endian) and
+verify over:
 
 ```python
-EXIT_DOMAIN = keccak256(b"leanXMSS voluntary exit v1")
+EXIT_DOMAIN = keccak256(b"leanXMSS voluntary exit v2")
 message = keccak256(
     EXIT_DOMAIN
     + chain_id.to_bytes(32, "big")
-    + validator_index.to_bytes(8, "big")
+    + epoch.to_bytes(8, "little")
+    + validator_index.to_bytes(8, "little")
     + xmss_public_key
 )
 ```
 
-Anyone may relay it. The caller is not signed and does not grant authority.
-The proposed CL processing must match the submitted XMSS key to the key
-registered for the validator index and apply ordinary voluntary-exit eligibility
-checks before initiating exit. The EL reference neither reads live CL state nor
-proves registration/eligibility. Replay remains admissible at EL; the CL ignores
-an exit already applied. Signers must not generate multiple signatures at leaf 1.
+The [Python leanXMSS dependency](leanxmss.md) verifies this by default; an
+explicit verifier override remains available. False results revert, while host
+exceptions propagate with rollback. Fees, admission limits and exact width
+checks precede verification. The large signature is not stored or forwarded.
+The CL must match the verified key to the validator's registration and decide
+scheme eligibility, earliest epoch and exit eligibility. The relayer is unsigned
+and grants no authority in either scheme.
 
-## Executable specification
+PR14's no-epoch v1 signatures are **not** accepted by this v2 transport. A v2
+signature must be created with a fresh/unused leaf 1 under a suitable key;
+never re-sign the changed message with an already-used leaf 1. Retransmitting
+the same signature bytes is safe; CL exit processing must handle duplicates.
+The committed v2 fixtures use fresh public test keys and one signature per key,
+produced and verified by the pinned leanVM Rust signer. They are local fixtures,
+not published upstream PR14 vectors. The original vectors remain for regression
+and explicit legacy rejection tests.
 
-`drafts/validators/pq_exit/spec.py` provides `exit_message`, `check_signature`,
-`fee_state`, `request_fee`, `add_exit_request`, `process_system_call` and
-`execute(evm: Evm, verify_xmss) -> None`. It consumes an actual EELS frame
-and sets `evm.output`. The chain ID comes from
-`evm.message.block_env.chain_id`; caller, calldata, value, block number and
-static mode likewise come from the frame. Verification defaults to the tested
-[Python leanXMSS dependency](leanxmss.md); an explicit
-`verify_xmss(public_key, message, signature)` override remains supported.
-Host exceptions propagate and false results revert. This is not a formally
-verified or production native implementation.
+## Shared FIFO and pricing
 
-The queue stores only caller20 + index8 + key32 (60 bytes), not the signature.
-It uses excess/count/head/tail/last-block slots 0/1/2/3/4 and three-slot records
-starting at slot 5. Admission caps at 16 per block and targets 2; fees decay
-between blocks and increase with same-block demand. Up to 16 FIFO records drain
-per system call. Nonempty system calldata disables further admission while
-still draining; an empty system call clears inhibition and resets its fee count.
-An ordinary uninhibited system call does not reset the admission fee state.
-Storage and logs use the actual EELS journal and frame. The interpreter owns
-value transfer, commit and rollback; admission failures raise EELS `Revert`,
-and static writes raise EELS `WriteInStaticContext`.
+Fee rules remain the older PR14 model: slots 0..4 hold excess, count, head, tail
+and last-admission block; target 2, at most 16 total admissions per block and 16
+records per system drain. The fee decays across elapsed blocks on add/query;
+queries do not mutate it. Overpayment is retained. Ordinary system drains do
+not reset uninhibited admission state; nonempty system input inhibits admission,
+and an empty system call re-enables an inhibited queue and resets its count.
+Both schemes share this count and queue; they have no separate quota.
 
-## Assurance boundary
+Each record now uses **six slots** at `5 + 6*i`: caller word, scheme word and
+four payload words. Payload is either original BLS signed message 112, or
+XMSS epoch/index/key 48. Unused bytes/words are zero-padded. This layout is not
+compatible with old PR14 three-slot queue state; use fresh draft state, not an
+in-place upgrade of a populated old queue. No deployed-state migration is
+implemented or required by this research module.
 
-Tests use the PR's published exit vectors to check the exact digest, index/key/
-chain bindings, leaf rule, queue/log layout, fees, inhibition, relaying/replay,
-static rejection and rollback. Their fixture-only callback recognizes exact
-published tuples: **it is not an XMSS implementation**. Separate tests check the real Python
-verifier against upstream cases, including these leaf-1 exit tuples. The bundled
-verifier runtime only supports leaf0, so it does not establish leaf-1 EVM parity.
-Gas/OOG parity, full exit Solidity differential replay and CL integration remain
-unperformed. The source
-proposal's fee/queue rules differ from the deployed Prague withdrawal queue;
-it is deliberately not routed through that contract's dispatcher.
+Logs and system output contain the same tagged records:
+
+- BLS: tag1 + caller20 + signed message 112 = **133 bytes**.
+- XMSS: tag1 + caller20 + epoch8 LE + index8 LE + key32 = **69 bytes**.
+
+The system returns their FIFO concatenation, with tag determining exact record
+length. This inner scheme tag is not an allocated EIP-7685 request-type prefix.
+Head/tail reset only when empty and stale record slots remain. EELS owns value
+transfer, journals, static-write errors and rollback.
+
+## Evidence and limits
+
+Tests verify unchanged BLS SSZ bytes and a frozen synthetic pre-signed BLS
+signature before/after transport using py-ecc 8. XMSS v2 fixtures are independently
+signed/verified with pinned leanVM and accepted by our Python verifier; changing
+epoch, index, key, chain or signature is rejected. Mixed-scheme FIFO, shared
+limits/inhibition, exact tags/lengths, fees, packing, relaying and rollback are
+tested. `tests/fixtures/dual_exit_sources.json` records the source/fixture pins.
+
+No matching upstream bytecode exists for this extended transport, so these are
+semantic/state and cryptographic-fixture tests, **not** dual-transport bytecode
+differential execution. Generic leanXMSS tests retain their original bounded
+assurance, including the bundled leaf-zero-only EVM wrapper; that wrapper cannot
+verify these leaf-one exits. No formal proof, security audit, complete gas/OOG
+model, CL integration, legacy-state migration or production activation is claimed.

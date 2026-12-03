@@ -1,17 +1,17 @@
-"""Specify the proposed PR-14 leanXMSS voluntary-exit request contract.
+"""Transport BLS and XMSS voluntary exits through one draft EL queue.
 
-Reference: https://github.com/ethereum/leanxmss-evm-verifier/pull/14
-
+XMSS basis: https://github.com/ethereum/leanxmss-evm-verifier/pull/14
 Pin: ethereum/leanxmss-evm-verifier@593b5927a228ccc59fcdff11a4934e50e52e0afc.
-This module is deliberately absent from every deployed-fork registry.
+BLS basis: https://eips.ethereum.org/EIPS/eip-7044
 
-A draft request authenticates validator index and XMSS key for this chain using
-leaf 1. The signed digest excludes the relayer address, so another EL account
-can submit the same valid proof; CL registered-key matching and exit
-eligibility
-remain mandatory. The queue retains only caller/index/key, not the large proof.
-The default verifier is the tested Python leanXMSS reference; injection is
-explicitly supported. No allocated/deployed exit address is supplied.
+The scheme-tagged transport and six-slot records are a local design extension,
+not PR14 behavior or an activated Ethereum interface. BLS SignedVoluntaryExit
+bytes pass unchanged to the CL for signature verification. XMSS signatures
+are checked here at leaf 1 and omitted from queued records. The CL decides
+validator/key binding, scheme eligibility, earliest-valid epoch and churn for
+both. XMSS v2 binds the earliest epoch into its signed digest; legacy PR14
+signatures cannot be upgraded by reusing their one-time leaf.
+Callers merely relay requests. No deployed address/runtime is supplied.
 """
 
 from collections.abc import Callable
@@ -19,7 +19,7 @@ from dataclasses import dataclass
 
 from ethereum.crypto.hash import keccak256
 from ethereum.forks.prague.vm import Evm
-from ethereum_types.bytes import Bytes4, Bytes32, FixedBytes
+from ethereum_types.bytes import Bytes4, Bytes32, Bytes96, FixedBytes
 from ethereum_types.numeric import U64, U256
 
 from ....packed import PackedRecord
@@ -35,17 +35,22 @@ from ...leanxmss.spec import verify as verify_xmss_default
 
 # Callers may override the tested Python reference with another verifier.
 XmssVerifier = Callable[[bytes, bytes, bytes], bool]
-EXIT_DOMAIN = bytes(keccak256(b"leanXMSS voluntary exit v1"))
+EXIT_DOMAIN = bytes(keccak256(b"leanXMSS voluntary exit v2"))
 EXIT_LEAF_INDEX = 1
 SIGNATURE_LENGTH = 2404
-INPUT_LENGTH = 40
+INPUT_LENGTH = 48
 REQUEST_LENGTH = INPUT_LENGTH + SIGNATURE_LENGTH
-RECORD_LENGTH = 60
+BLS_SCHEME = 0
+XMSS_SCHEME = 1
+BLS_REQUEST_LENGTH = 112
+XMSS_CALLDATA_LENGTH = 1 + REQUEST_LENGTH
+BLS_CALLDATA_LENGTH = 1 + BLS_REQUEST_LENGTH
 EXCESS_SLOT, COUNT_SLOT, HEAD_SLOT, TAIL_SLOT, LAST_BLOCK_SLOT = (
     U256(index) for index in range(5)
 )
 QUEUE_OFFSET = U256(5)
-SLOTS_PER_REQUEST = U256(3)
+# Caller slot, scheme slot, then four padded words of the largest payload.
+SLOTS_PER_REQUEST = U256(6)
 EXCESS_INHIBITOR = U256.MAX_VALUE
 TARGET_REQUESTS_PER_BLOCK = 2
 MAX_REQUESTS_ADDED_PER_BLOCK = 16
@@ -55,23 +60,33 @@ SOURCE_REVISION = "593b5927a228ccc59fcdff11a4934e50e52e0afc"
 
 
 class XmssSignature(FixedBytes):
-    """Opaque PR14 proof bytes; fixed width alone does not verify them."""
+    """Opaque leanXMSS proof bytes; fixed width alone does not verify them."""
 
     LENGTH = SIGNATURE_LENGTH
 
 
 @dataclass(frozen=True)
 class PQExitRequest(PackedRecord):
-    """Decoded wire identity and proof; CL authorization remains separate."""
+    """XMSS v2 body with signed earliest epoch; CL checks authority."""
 
+    epoch: U64
     validator_index: U64
     public_key: Bytes32
     signature: XmssSignature
 
 
+@dataclass(frozen=True)
+class BLSExitRequest(PackedRecord):
+    """Original fixed-size SSZ SignedVoluntaryExit, verified only by the CL."""
+
+    epoch: U64
+    validator_index: U64
+    signature: Bytes96
+
+
 def exit_message(chain_id: U256, validator_input: bytes) -> Bytes32:
-    """Hash the domain, chain word, big-endian index and XMSS public key."""
-    require(len(validator_input) == INPUT_LENGTH, "input must be 40 bytes")
+    """Hash v2 domain, chain word, LE earliest epoch/index and XMSS key."""
+    require(len(validator_input) == INPUT_LENGTH, "input must be 48 bytes")
     return Bytes32(keccak256(EXIT_DOMAIN + word(chain_id) + validator_input))
 
 
@@ -79,7 +94,7 @@ def check_signature(
     request: bytes, chain_id: U256, verify_xmss: XmssVerifier
 ) -> None:
     """Require an exact-length leaf-1 XMSS exit signature before admission."""
-    decoded: PQExitRequest = PQExitRequest.decode(request, byteorder="big")
+    decoded: PQExitRequest = PQExitRequest.decode(request, byteorder="little")
 
     # Proof length is established by the record before reading its leaf index.
     signature: bytes = decoded.signature
@@ -91,7 +106,11 @@ def check_signature(
 
     # Bind the proof to the request identity and this execution chain.
     public_key: Bytes32 = decoded.public_key
-    payload: bytes = decoded.validator_index.to_be_bytes8() + bytes(public_key)
+    payload: bytes = (
+        decoded.epoch.to_le_bytes8()
+        + decoded.validator_index.to_le_bytes8()
+        + bytes(public_key)
+    )
     message: Bytes32 = exit_message(chain_id, payload)
     require(verify_xmss(public_key, message, signature), "invalid XMSS exit")
 
@@ -135,19 +154,30 @@ def request_fee(excess: U256, count: U256) -> U256:
 def add_exit_request(
     evm: Evm, chain_id: U256, verify_xmss: XmssVerifier
 ) -> bytes:
-    """Admit an exit, storing and logging the input but not the signature."""
+    """Queue a BLS signed message or an EL-verified XMSS exit identity."""
     excess, count = fee_state(evm)
-    require(
-        len(evm.message.data) == REQUEST_LENGTH, "request must be 2444 bytes"
-    )
     require(evm.message.value >= request_fee(excess, count), "fee")
     require(count < U256(MAX_REQUESTS_ADDED_PER_BLOCK), "block limit")
 
-    # Authenticate leaf-one exit intent before touching fee or queue storage.
-    check_signature(evm.message.data, chain_id, verify_xmss)
+    # A tag selects the exact wire schema; it is never part of either digest.
+    data: bytes = evm.message.data
+    require(bool(data), "missing exit scheme")
+    scheme = U256(data[0])
+    request: bytes = data[1:]
+    if scheme == U256(BLS_SCHEME):
+        # Preserve the original SSZ epoch/index/signature. Registry-key lookup,
+        # signature verification and Capella-domain rules all belong to CL.
+        BLSExitRequest.decode(request, byteorder="little")
+        payload: bytes = request
+    elif scheme == U256(XMSS_SCHEME):
+        # Authenticate exit intent before persisting anything, as in PR14.
+        check_signature(request, chain_id, verify_xmss)
+        payload = request[:INPUT_LENGTH]
+    else:
+        require(False, "unknown exit scheme")
+        return b""
 
-    # Persist only index/key, plus caller metadata; never retain the proof.
-    payload: bytes = evm.message.data[:INPUT_LENGTH]
+    # The shared FIFO retains BLS signatures but only verified XMSS identity.
     tail: U256 = read_storage(evm, TAIL_SLOT)
     slot: U256 = QUEUE_OFFSET.wrapping_add(
         tail.wrapping_mul(SLOTS_PER_REQUEST)
@@ -158,15 +188,15 @@ def add_exit_request(
     write_storage(evm, COUNT_SLOT, count.wrapping_add(U256(1)))
     write_storage(evm, LAST_BLOCK_SLOT, U256(evm.message.block_env.number))
     write_storage(evm, slot, U256.from_be_bytes(evm.message.caller))
-    write_storage(
-        evm, slot.wrapping_add(U256(1)), U256.from_be_bytes(payload[:32])
-    )
-    write_storage(
-        evm,
-        slot.wrapping_add(U256(2)),
-        U256.from_be_bytes(payload[32:].ljust(32, b"\0")),
-    )
-    emit_log(evm, bytes(evm.message.caller) + payload)
+    write_storage(evm, slot.wrapping_add(U256(1)), scheme)
+    for index in range(4):
+        chunk: bytes = payload[index * 32 : (index + 1) * 32]
+        write_storage(
+            evm,
+            slot.wrapping_add(U256(index + 2)),
+            U256.from_be_bytes(chunk.ljust(32, b"\0")),
+        )
+    emit_log(evm, bytes((int(scheme),)) + bytes(evm.message.caller) + payload)
     write_storage(evm, TAIL_SLOT, tail.wrapping_add(U256(1)))
     return b""
 
@@ -180,10 +210,23 @@ def process_system_call(evm: Evm) -> bytes:
         slot: U256 = QUEUE_OFFSET.wrapping_add(
             head.wrapping_add(U256(index)).wrapping_mul(SLOTS_PER_REQUEST)
         )
+        # A stored tag determines record length; there is no caller-supplied
+        # length that could consume part of the following queued record.
+        scheme: U256 = read_storage(evm, slot.wrapping_add(U256(1)))
+        require(
+            scheme in (U256(BLS_SCHEME), U256(XMSS_SCHEME)), "bad queue tag"
+        )
+        payload_length: int = (
+            BLS_REQUEST_LENGTH if scheme == U256(BLS_SCHEME) else INPUT_LENGTH
+        )
+        payload: bytes = b"".join(
+            word(read_storage(evm, slot.wrapping_add(U256(offset))))
+            for offset in range(2, 6)
+        )[:payload_length]
         records.append(
-            word(read_storage(evm, slot))[-20:]
-            + word(read_storage(evm, slot.wrapping_add(U256(1))))
-            + word(read_storage(evm, slot.wrapping_add(U256(2))))[:8]
+            bytes((int(scheme),))
+            + word(read_storage(evm, slot))[-20:]
+            + payload
         )
 
     # Retain old record slots, resetting indices only after a complete drain.
@@ -204,7 +247,7 @@ def process_system_call(evm: Evm) -> bytes:
 
 
 def execute(evm: Evm, verify_xmss: XmssVerifier = verify_xmss_default) -> None:
-    """Dispatch system drain, fee query or signed exit admission."""
+    """Dispatch system drain, fee query or tagged exit admission."""
     # System processing bypasses public admission and proof verification.
     if evm.message.caller == SYSTEM_ADDRESS:
         evm.output = process_system_call(evm)

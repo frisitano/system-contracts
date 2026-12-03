@@ -1,0 +1,43 @@
+{
+  "classification": "local dual-scheme exit transport with epoch-bearing XMSS v2; not an upstream interface",
+  "xmss_basis": {
+    "repository": "https://github.com/ethereum/leanxmss-evm-verifier",
+    "revision": "593b5927a228ccc59fcdff11a4934e50e52e0afc",
+    "note": "v1 format retained only in legacy fixtures/history; local v2 changes digest/wire/queue"
+  },
+  "bls_basis": {
+    "repository": "https://github.com/ethereum/consensus-specs",
+    "revision": "7091c5ce64c9dbaf98543f4dd9978d0f55d3e984",
+    "eip": "https://eips.ethereum.org/EIPS/eip-7044",
+    "sources": [
+      {
+        "path": "specs/phase0/beacon-chain.md",
+        "sha256": "abacdd96d4edc49705002ea3fcd4bf5f39ea6b7b6e06a77ab8cf89e138a7d3fb"
+      },
+      {
+        "path": "specs/deneb/beacon-chain.md",
+        "sha256": "1b9d68e2c182830458cf2bec6c42f019d46b585a6f9faddf971366f203ae2860"
+      }
+    ]
+  },
+  "bls_fixture": {
+    "path": "bls_exit_presigned.json",
+    "sha256": "69f12e38d417d7075860914f0f6ee5644a89e651324ccf7967cf397b2b42c7c3",
+    "backend": "py-ecc8.0.0",
+    "classification": "synthetic public test key; Capella-domain signature checked before/after transport; no mainnet validator claim"
+  },
+  "xmss_v2_fixture": {
+    "path": "pq_exit_epoch_vectors.json",
+    "sha256": "f003d160f595725d752b903353c974d93ce4caebe3f0171256958e045bc08c0b",
+    "generator_repository": "https://github.com/ethereum/leanxmss-evm-verifier",
+    "generator_revision": "cf5af0a662371f748bee3e9d3111ff7c406b4219",
+    "generator_path": "xmss/src/main.rs",
+    "upstream_source_sha256": "a1fbed79c004d6140b33766afc0ee2fb711065bf981d886dda08edb40e83a84c",
+    "local_source_sha256": "a2e1d650499c2d6609a1ace6418045e03004ddc6b6e0d2700dfdd3be1a49fc06",
+    "local_changes": "fresh test-key seed namespace; epoch/index LE and chain-bound v2 message; emit two fresh leaf1 signatures, one per key",
+    "signer_repository": "https://github.com/leanEthereum/leanVM",
+    "signer_revision": "f5f3672f2b72d3f89dbbaeff18a53a73c975d620",
+    "command": "cargo run --release --locked -- --chain-id 31337 --out ../xmss_epoch_exit_vectors.json"
+  },
+  "limits": "no dual-transport bytecode differential, CL implementation, formal crypto proof/audit or gas equivalence"
+}
