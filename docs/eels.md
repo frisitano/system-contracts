@@ -1,58 +1,56 @@
-# EELS verification bridge
-
-`system_contracts.eels.installed(Fork.PRAGUE)` explicitly installs a scoped
-hook in the pinned Prague EELS interpreter. Within the scope, invoke the real
-`ethereum.forks.prague.vm.interpreter.process_message_call(message)` with a
-Prague `Message`, its transaction journal and canonical deployed runtime code.
-There is no import-time installation. The four initial handlers are selected
-by code address, original target and current execution target, never selectors.
+# EELS execution adapter
 
 ```python
 from ethereum.forks.prague.vm.interpreter import process_message_call
 from system_contracts import Fork
 from system_contracts.eels import installed
 
-# message is an ordinary, fully populated Prague EELS Message.
+# message is a fully populated Prague EELS Message with canonical account code.
 with installed(Fork.PRAGUE):
     result = process_message_call(message)
 ```
 
-The Python handler receives EELS caller, value, calldata, static status, block
-number, timestamp and an isolated copy of the EELS state journal. Value moves
-once in each independent run. Canonical bytecode also executes through the
-original interpreter. Successful Python storage/account/code/transient effects,
-output and logs must match that execution before the Python journal is applied.
-Ordinary rejection must agree; OOG is authoritative even when an unmetered
-semantic run succeeds. EELS supplies exact gas, refund, access sets, errors and
-frame rollback. A mismatch raises a research failure and restores the frame
-journal; callers should abort the enclosing research execution after such an
-exception. This is not an EVM exception that an outer contract can catch.
+The selected Python executor receives the actual EELS `Evm` frame, like a
+precompile. There is no separate call/context model. EELS constructs the frame,
+transfers value once per independent execution, catches its exceptions and
+owns frame rollback. `execute` writes `evm.output` and uses its logs/journal.
 
-This mode **still executes bytecode and provides no speedup**. It is neither a
-production native replacement nor a gas schedule for native execution. Passing
-selected messages does not establish universal equivalence. The existing
-semantic handlers use Prague EELS types, so this bridge explicitly rejects a
-Cancun fork selection; it does not mislabel Prague execution as Cancun.
+The default `verify=True` runs the handler in a separate EELS journal and also
+runs canonical bytecode. Success, output, logs and state effects must agree.
+Rejection is compared by success/failure, without reconstructing Solidity
+error strings; OOG remains authoritative. The returned result is the bytecode
+execution's exact gas/error/access/refund result. Verification still executes
+bytecode and offers no speedup or universal equivalence guarantee.
 
-Unknown addresses, existing built-in precompiles, delegated code, CALLCODE and
-DELEGATECALL frames execute through ordinary EELS. Disabled precompile frames
-also bypass the Python hook. At intercepted addresses, both supplied message
-code and account code must match the registered canonical bytes; arbitrary
-user code is never overridden. Runtime bytes are bundled as Python literals
-in `_eels_code.py`, copied unchanged from the revision and paths recorded in
-`tests/fixtures/sources.json` (execution-specs CC0-1.0). `Contract(handler, code)`
-entries supplied through `installed(..., contracts=mapping)` permit explicit
-research extensions, for example a separately reviewed deposit handler and
-its independently verified runtime. The supplied mapping replaces the default
-selection and is trusted configuration, not automatic code discovery.
+`verify=False` runs only the Python executor through EELS frame management.
+Most handlers have no complete gas schedule, so this is a semantic research
+mode, not a consensus replacement. A mandatory explicit verifier is required
+for the opt-in PQ draft; absence never implies successful verification.
 
-The hook is process global: run it only in a serial interpreter process, with
-no unrelated EELS users. Nested/concurrent installation fails immediately;
-other threads entering the hook fail explicitly. The original interpreter
-function is restored on exceptions and normal scope exit. Previously captured
-references to the unwrapped `process_message` can bypass this scope; use the
-public interpreter entrypoint above. The precompile registry is untouched.
-Nested EELS CALLs resolve the hook through the interpreter module. Direct
-registry insertion is intentionally avoided: pinned EELS skips execution for
-registered addresses when `disable_precompiles` is set, which would otherwise
-change delegated-code behavior.
+`CANONICAL` selects the five Prague protocol-contract references.
+`INFRASTRUCTURE` separately selects the EIP-7997 factory. An explicit
+`contracts={address: Contract(executor, canonical_bytes)}` mapping replaces the
+default and can select builder references or a deliberately configured draft.
+It is trusted configuration, not a deployment or activation mechanism.
+
+Both message and account code must match the registered runtime. Original
+invocation and execution targets must match the address; delegated, disabled,
+unknown and built-in-precompile frames retain ordinary EELS behavior.
+
+A scoped interpreter hook temporarily registers the selected address only to
+let EELS construct the native execution frame. The registration is removed
+**before** the executor runs, so nested calls/constructors do not inherit the
+pinned interpreter's disabled-precompile skip behavior. The original mapping
+and interpreter function are restored after execution and exceptions.
+
+This is process-global, serial research instrumentation. Concurrent/nested
+installation fails; unrelated interpreter users must not run during a scope.
+Previously captured references to the unwrapped `process_message` can bypass
+it. Use the normal interpreter entrypoint shown above. Only Prague frame types
+are supported; selecting Cancun is rejected explicitly.
+
+A mismatch restores the intercepted frame's journal and raises a host research
+exception. Abort the entire enclosing execution; it is not an EVM exception
+catchable by another contract. Python semantic work runs before the gas oracle,
+so bytecode OOG does not bound its CPU consumption. Tracing, native performance,
+full nested/adversarial equivalence and witness conformance are not established.

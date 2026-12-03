@@ -1,6 +1,15 @@
 """Specify the queue mechanics shared by Prague request contracts."""
 
-from ...context import WORD_MODULUS, Context, require, word
+from ethereum.forks.prague.vm import Evm
+
+from ...primitives import (
+    WORD_MODULUS,
+    emit_log,
+    read_storage,
+    require,
+    word,
+    write_storage,
+)
 
 EXCESS_SLOT = 0
 COUNT_SLOT = 1
@@ -25,56 +34,58 @@ def fake_exponential(numerator: int) -> int:
     return output // FEE_UPDATE_FRACTION
 
 
-def get_fee(ctx: Context) -> int:
+def get_fee(evm: Evm) -> int:
     """Return the current fee or reject an inhibited request queue."""
-    excess = ctx.sload(EXCESS_SLOT)
+    excess = read_storage(evm, EXCESS_SLOT)
     require(excess != INHIBITOR, "queue inhibited")
     return fake_exponential(excess)
 
 
-def enqueue(ctx: Context, payload: bytes, slots_per_request: int) -> None:
+def enqueue(evm: Evm, payload: bytes, slots_per_request: int) -> None:
     """Append the caller and raw payload to consecutive storage slots."""
-    tail = ctx.sload(TAIL_SLOT)
+    tail = read_storage(evm, TAIL_SLOT)
     slot = QUEUE_OFFSET + tail * slots_per_request
-    ctx.sstore(COUNT_SLOT, ctx.sload(COUNT_SLOT) + 1)
-    ctx.sstore(slot, int.from_bytes(ctx.call.caller, "big"))
+    write_storage(evm, COUNT_SLOT, read_storage(evm, COUNT_SLOT) + 1)
+    write_storage(evm, slot, int.from_bytes(evm.message.caller, "big"))
     for offset in range(slots_per_request - 1):
         chunk = payload[offset * 32 : (offset + 1) * 32]
-        ctx.sstore(slot + 1 + offset, int.from_bytes(chunk.ljust(32, b"\0")))
-    ctx.sstore(TAIL_SLOT, tail + 1)
-    ctx.log(bytes(ctx.call.caller) + payload)
+        write_storage(
+            evm, slot + 1 + offset, int.from_bytes(chunk.ljust(32, b"\0"))
+        )
+    write_storage(evm, TAIL_SLOT, tail + 1)
+    emit_log(evm, bytes(evm.message.caller) + payload)
 
 
 def dequeue(
-    ctx: Context, slots_per_request: int, maximum: int, payload_size: int
+    evm: Evm, slots_per_request: int, maximum: int, payload_size: int
 ) -> list[bytes]:
     """Drain a bounded FIFO batch, preserving stale slots as bytecode does."""
-    head = ctx.sload(HEAD_SLOT)
-    tail = ctx.sload(TAIL_SLOT)
+    head = read_storage(evm, HEAD_SLOT)
+    tail = read_storage(evm, TAIL_SLOT)
     count = min((tail - head) % WORD_MODULUS, maximum)
     records = []
     for index in range(count):
         slot = QUEUE_OFFSET + (head + index) * slots_per_request
-        caller = word(ctx.sload(slot))[-20:]
+        caller = word(read_storage(evm, slot))[-20:]
         payload = b"".join(
-            word(ctx.sload(slot + offset))
+            word(read_storage(evm, slot + offset))
             for offset in range(1, slots_per_request)
         )[:payload_size]
         records.append(caller + payload)
     new_head = (head + count) % WORD_MODULUS
     if new_head == tail:
-        ctx.sstore(HEAD_SLOT, 0)
-        ctx.sstore(TAIL_SLOT, 0)
+        write_storage(evm, HEAD_SLOT, 0)
+        write_storage(evm, TAIL_SLOT, 0)
     else:
-        ctx.sstore(HEAD_SLOT, new_head)
+        write_storage(evm, HEAD_SLOT, new_head)
     return records
 
 
-def finish_block(ctx: Context, target: int) -> None:
+def finish_block(evm: Evm, target: int) -> None:
     """Update excess and reset count after the system drain."""
-    excess = ctx.sload(EXCESS_SLOT)
+    excess = read_storage(evm, EXCESS_SLOT)
     if excess == INHIBITOR:
         excess = 0
-    total = (excess + ctx.sload(COUNT_SLOT)) % WORD_MODULUS
-    ctx.sstore(EXCESS_SLOT, max(0, total - target))
-    ctx.sstore(COUNT_SLOT, 0)
+    total = (excess + read_storage(evm, COUNT_SLOT)) % WORD_MODULUS
+    write_storage(evm, EXCESS_SLOT, max(0, total - target))
+    write_storage(evm, COUNT_SLOT, 0)

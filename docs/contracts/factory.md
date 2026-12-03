@@ -26,8 +26,7 @@ and exhausts gas; exactly 32 bytes attempts empty-initcode creation.
 EELS frame with an empty stack and memory. The outer interpreter must already
 have performed frame value transfer and must retain responsibility for catching
 EELS exceptions and reverting its frame journal. `execute` raises EELS `Revert`
-or exceptional halts as appropriate; it does not convert them to semantic
-`Result` objects. It does not install any global handler or mutate a registry.
+or exceptional halts as appropriate; it does not convert them to parallel result objects. It does not install any global handler or mutate a registry.
 
 The Python function parses input and expresses the success/failure branches;
 it does not run the entire factory runtime in an interpreter. EELS's `create2`
@@ -39,14 +38,10 @@ costs and copy/memory expansion costs around CREATE2, including return/revert
 branch costs. Gas forwarding into arbitrary initcode therefore remains under
 the original EELS schedule for this pinned fork.
 
-This is an Evm-level executor, **not** a `Context -> bytes` handler: `Context`
-lacks constructor gas, origin, depth, parent-frame state and execution machinery.
-Do not put this function in the semantic `CONTRACTS` mapping or the bridge's
-`Contract(handler, code)` mapping without an explicit Evm-level adapter. An
-adapter must independently guard original target, canonical runtime/account
-code and fork; it must preserve delegation and built-in precompile policies.
-The tests install a temporary test-only precompile entry to exercise the normal
-EELS frame lifecycle. That test mechanism is not an application registration API.
+The scoped EELS adapter accepts this executor directly, as it does the other
+Evm-frame handlers. Select `INFRASTRUCTURE` explicitly; it is not part of the
+privileged system-contract registry. Canonical-code, target and fork guards
+remain in force. The EELS interpreter owns the entire frame lifecycle.
 
 ## Provenance and validation
 

@@ -1,9 +1,7 @@
 # Contract interfaces
 
 The versioned machine-readable descriptions live in
-[`api/contracts.json`](../../api/contracts.json). These contracts use caller and
-raw calldata dispatch, not a shared Solidity ABI. The operation names below are
-Python reference functions, not wire selectors.
+[`api/contracts.json`](../../api/contracts.json). The original four contracts use caller/raw calldata dispatch; validator deposit uses Solidity ABI selectors. There is no new shared wire ABI. Named Python operations specify behavior inside an actual EELS frame.
 
 | Contract | Public operation | Privileged operation | Persistent layout |
 | --- | --- | --- | --- |
@@ -27,3 +25,5 @@ including short input. All writes and logs reject static execution.
 The maximum number drained per block is not a total queue-capacity limit.
 The CL separately checks validator authorization and processes accepted requests;
 these EL functions cannot certify CL acceptance or provide a refund for rejection.
+
+Additional definitions: [validator deposit](deposit.md), [builder deposits and exits](builders.md), and separately [deterministic factory](factory.md). See the [inventory](../inventory.md) for deployment versus activation.

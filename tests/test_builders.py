@@ -9,13 +9,13 @@ from ethereum.forks.prague.state_tracker import copy_tx_state, set_account
 from ethereum.state import EMPTY_CODE_HASH, Account
 from ethereum_types.numeric import U256, Uint
 
-from system_contracts import CONTRACTS, SYSTEM_ADDRESS, Call, Fork, execute
-from system_contracts.context import Context, word
+from system_contracts import CONTRACTS, SYSTEM_ADDRESS, Fork
 from system_contracts.forks.amsterdam import builder_deposits, builder_exits
 from system_contracts.forks.amsterdam.queue import INHIBITOR
 
 from .conftest import CODE, OTHER, USER, new_state
 from .evm import run_bytecode
+from .helpers import Call, Storage, execute, word
 
 MODULES = [builder_deposits, builder_exits]
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -103,7 +103,7 @@ def test_admission_and_serialization(module):
     assert results[0].logs[0].data == (
         payload if module == builder_deposits else bytes(USER) + payload
     )
-    ctx = Context(state, Call(address, USER))
+    ctx = Storage(state, Call(address, USER))
     assert ctx.sload(1) == ctx.sload(2) == ctx.sload(3) == 0
     assert ctx.sload(4) != 0  # Dequeued storage remains in place.
 
@@ -191,7 +191,7 @@ def test_deposit_el_does_not_verify_prefix_or_bls(prefix):
 @pytest.mark.parametrize("module", MODULES)
 def test_constructor_inhibitor_and_static_rollback(module):
     def prepare(state):
-        Context(state, Call(module.ADDRESS, USER)).sstore(0, INHIBITOR)
+        Storage(state, Call(module.ADDRESS, USER)).sstore(0, INHIBITOR)
 
     _, results = compare(
         [
@@ -219,7 +219,7 @@ def test_constructor_inhibitor_and_static_rollback(module):
 )
 def test_fee_state_and_inhibitor_reset(module, excess, count):
     def prepare(state):
-        ctx = Context(state, Call(module.ADDRESS, USER))
+        ctx = Storage(state, Call(module.ADDRESS, USER))
         ctx.sstore(0, excess)
         ctx.sstore(1, count)
 
@@ -253,19 +253,19 @@ def test_system_value_and_nonempty_inhibition(module):
 @pytest.mark.parametrize("module", MODULES)
 def test_empty_system_call_resets_inhibitor_without_adding_count(module):
     def prepare(state):
-        ctx = Context(state, Call(module.ADDRESS, USER))
+        ctx = Storage(state, Call(module.ADDRESS, USER))
         ctx.sstore(0, INHIBITOR)
         ctx.sstore(1, 50)
 
     state, _ = compare([Call(module.ADDRESS, SYSTEM_ADDRESS)], prepare)
-    ctx = Context(state, Call(module.ADDRESS, USER))
+    ctx = Storage(state, Call(module.ADDRESS, USER))
     assert ctx.sload(0) == ctx.sload(1) == 0
 
 
 @pytest.mark.parametrize("module", MODULES)
 def test_fee_word_addition_wrap(module):
     def prepare(state):
-        ctx = Context(state, Call(module.ADDRESS, USER))
+        ctx = Storage(state, Call(module.ADDRESS, USER))
         ctx.sstore(0, INHIBITOR - 1)
         ctx.sstore(1, module.TARGET_REQUESTS_PER_BLOCK + 3)
 

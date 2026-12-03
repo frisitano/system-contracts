@@ -6,8 +6,7 @@ import pytest
 from ethereum.forks.prague.state_tracker import copy_tx_state
 from ethereum_types.numeric import U256
 
-from system_contracts import SYSTEM_ADDRESS, Call, Error, Fork, execute
-from system_contracts.context import Context, word
+from system_contracts import CONTRACTS, SYSTEM_ADDRESS, Fork
 from system_contracts.forks.prague import (
     beacon_roots,
     consolidations,
@@ -18,6 +17,7 @@ from system_contracts.forks.prague.queue import INHIBITOR
 
 from .conftest import OTHER, USER, new_state
 from .evm import run_bytecode
+from .helpers import Call, Error, Storage, execute, word
 
 
 def compare_trace(calls, prepare=None):
@@ -123,7 +123,7 @@ def test_admission_reverts_and_fee_getter(module, size):
 )
 def test_inhibitor_activation_and_static(module, size):
     def prepare(state):
-        Context(state, Call(module.ADDRESS, USER)).sstore(0, INHIBITOR)
+        Storage(state, Call(module.ADDRESS, USER)).sstore(0, INHIBITOR)
 
     compare_trace(
         [
@@ -142,7 +142,7 @@ def test_inhibitor_activation_and_static(module, size):
 @pytest.mark.parametrize("excess", [1, 17, 34, 100, 500])
 def test_fee_curve(excess):
     def prepare(state):
-        Context(state, Call(withdrawals.ADDRESS, USER)).sstore(0, excess)
+        Storage(state, Call(withdrawals.ADDRESS, USER)).sstore(0, excess)
 
     compare_trace([Call(withdrawals.ADDRESS, USER)], prepare)
 
@@ -174,14 +174,21 @@ def test_static_system_write_is_atomic():
     assert state == before
 
 
-def test_explicit_fork_activation():
+def test_explicit_fork_activation(monkeypatch):
     state = new_state()
-    with pytest.raises(KeyError):
-        execute(state, Fork.CANCUN, Call(withdrawals.ADDRESS, USER))
+    assert withdrawals.ADDRESS not in CONTRACTS[Fork.CANCUN]
+    assert beacon_roots.ADDRESS in CONTRACTS[Fork.CANCUN]
+    # Exercise the historical handler in the supported Prague frame harness.
+    # This selects handler rules, without asserting Cancun VM execution.
+    monkeypatch.setitem(
+        CONTRACTS[Fork.PRAGUE],
+        beacon_roots.ADDRESS,
+        CONTRACTS[Fork.CANCUN][beacon_roots.ADDRESS],
+    )
     call = Call(
         beacon_roots.ADDRESS, SYSTEM_ADDRESS, word(3), timestamp=U256(5)
     )
-    assert execute(state, Fork.CANCUN, call).error is None
+    assert execute(state, Fork.PRAGUE, call).error is None
     assert execute(
-        state, Fork.CANCUN, replace(call, caller=USER, data=word(5))
+        state, Fork.PRAGUE, replace(call, caller=USER, data=word(5))
     ).output == word(3)

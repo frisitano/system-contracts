@@ -1,8 +1,8 @@
-"""Scoped Prague EELS verification bridge; bytecode remains the gas oracle."""
+"""Scoped EELS dispatch, with optional canonical-bytecode verification."""
 
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from threading import Lock, get_ident
 
 from ethereum.forks.prague import vm
@@ -10,7 +10,6 @@ from ethereum.forks.prague.state_tracker import (
     copy_tx_state,
     get_account,
     get_code,
-    move_ether,
     restore_tx_state,
 )
 from ethereum.forks.prague.vm import interpreter
@@ -19,14 +18,13 @@ from ethereum.forks.prague.vm.precompiled_contracts.mapping import (
     PRE_COMPILED_CONTRACTS,
 )
 from ethereum.state import Address
-from ethereum_types.numeric import U256
 
 from ._eels_code import CODE
-from .context import Call, Context, Revert, StaticViolation
 from .forks.prague import (
     beacon_roots,
     consolidations,
     deposit,
+    factory,
     history,
     withdrawals,
 )
@@ -35,13 +33,12 @@ from .runtime import Fork, Handler
 
 @dataclass(frozen=True)
 class Contract:
-    """Bind an independently inspected handler to canonical runtime bytes."""
+    """Bind an EELS-frame executor to its inspected canonical runtime."""
 
     handler: Handler
     code: bytes
 
 
-# These are the same pinned bytes/provenance as tests/fixtures.
 CANONICAL = {
     module.ADDRESS: Contract(module.execute, CODE[name])
     for name, module in (
@@ -52,6 +49,7 @@ CANONICAL = {
         ("consolidations", consolidations),
     )
 }
+INFRASTRUCTURE = {factory.ADDRESS: Contract(factory.execute, factory.RUNTIME)}
 _LOCK = Lock()
 
 
@@ -59,13 +57,15 @@ _LOCK = Lock()
 def installed(
     fork: Fork,
     contracts: Mapping[Address, Contract] | None = None,
+    *,
+    verify: bool = True,
 ) -> Iterator[None]:
-    """Install a serial, process-global hook, restoring it even on failure.
+    """Dispatch actual EELS frames to Python executors in a serial scope.
 
-    Only Prague Message/State types are supported. Disabled precompiles,
-    delegation and frames executing at another account use ordinary EELS.
-    Existing precompile registration is untouched. No import-time patching.
-    Callers must ensure no other interpreter users run during this scope.
+    EELS constructs frames and owns value transfer, exceptions and rollback.
+    Verification also executes canonical bytecode as the gas/error oracle.
+    Without verification, semantic executors have no complete gas schedule.
+    Explicit mappings are trusted research configuration, including drafts.
     """
     if fork != Fork.PRAGUE:
         raise ValueError("bridge requires explicit Prague EELS execution")
@@ -76,6 +76,22 @@ def installed(
         raise RuntimeError("an EELS verification scope is already active")
     original = interpreter.process_message
     owner = get_ident()
+
+    def native(message: vm.Message, contract: Contract) -> vm.Evm:
+        address = message.code_address
+        assert address is not None
+
+        def invoke(evm: vm.Evm) -> None:
+            # Remove the temporary entry BEFORE executing any handler. Nested
+            # initcode/CALLs then cannot hit EELS's disabled-precompile skip.
+            del PRE_COMPILED_CONTRACTS[address]
+            contract.handler(evm)
+
+        PRE_COMPILED_CONTRACTS[address] = invoke
+        try:
+            return original(message)
+        finally:
+            PRE_COMPILED_CONTRACTS.pop(address, None)
 
     def process(message: vm.Message) -> vm.Evm:
         if get_ident() != owner:
@@ -97,47 +113,32 @@ def installed(
         ):
             raise ValueError("refusing noncanonical runtime code")
         before = copy_tx_state(state)
-        semantic = copy_tx_state(state)
-        ctx = Context(
-            semantic,
-            Call(
-                address=address,
-                caller=message.caller,
-                data=message.data,
-                value=message.value,
-                block_number=U256(message.block_env.number),
-                timestamp=message.block_env.time,
-                is_static=message.is_static,
-            ),
-        )
         try:
-            # EELS owns value transfer and frame rollback; mirror it once.
-            if message.should_transfer_value and message.value:
-                move_ether(semantic, message.caller, address, message.value)
-            semantic_error = False
-            try:
-                output = contract.handler(ctx)
-            except (Revert, StaticViolation):
-                semantic_error = True
-                output = b""
-            evm = original(message)
-            # OOG may interrupt any valid semantic execution. Error frames
-            # retain EELS's exact error, gas, access sets and rollback.
-            if evm.error is None:
+            if not verify:
+                return native(message, contract)
+            semantic = copy_tx_state(state)
+            semantic_message = replace(
+                message,
+                tx_env=replace(message.tx_env, state=semantic),
+                accessed_addresses=set(message.accessed_addresses),
+                accessed_storage_keys=set(message.accessed_storage_keys),
+            )
+            reference = native(semantic_message, contract)
+            oracle = original(message)
+            if oracle.error is None:
                 if (
-                    semantic_error
-                    or output != evm.output
-                    or tuple(ctx.logs) != evm.logs
+                    reference.error is not None
+                    or reference.output != oracle.output
+                    or reference.logs != oracle.logs
                     or semantic != state
                 ):
                     raise RuntimeError("Python/bytecode effect mismatch")
-                restore_tx_state(state, semantic)
-            elif not isinstance(evm.error, OutOfGasError):
-                # Semantic reverts classify failure; bytecode retains exact
-                # Solidity revert payloads, which Context does not model.
-                if not semantic_error:
+            elif not isinstance(oracle.error, OutOfGasError):
+                # EELS retains exact bytecode revert data. Semantic handlers
+                # classify rejection without reconstructing Solidity strings.
+                if reference.error is None:
                     raise RuntimeError("Python/bytecode rejection mismatch")
-            return evm
+            return oracle
         except BaseException:
             restore_tx_state(state, before)
             raise

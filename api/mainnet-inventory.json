@@ -1,0 +1,75 @@
+{
+  "observed_at": "2026-12-03T08:20:35.048905+00:00",
+  "endpoint": "https://ethereum-rpc.publicnode.com",
+  "chain_id": "0x1",
+  "block_number": 26548293,
+  "block_hash": "0x376856ace2b6ebb7055cab2dace6d1c50af61e59929e72e4792f5950dee5cbd8",
+  "block_timestamp": "2026-12-03T08:03:35+00:00",
+  "evidence_limit": "Single public RPC provider, no account proofs or independent node corroboration; deployment does not establish activation.",
+  "accounts": [
+    {
+      "name": "beacon_roots",
+      "address": "0x000F3df6D732807Ef1319fB7B8bB8522d0Beac02",
+      "nonce": "0x1",
+      "code_bytes": 97,
+      "code_keccak256": "0xf57acd40259872606d76197ef052f3d35588dadf919ee1f0e3cb9b62d3f4b02c",
+      "fixture": "beacon_roots.hex"
+    },
+    {
+      "name": "history",
+      "address": "0x0000F90827F1C53a10cb7A02335B175320002935",
+      "nonce": "0x1",
+      "code_bytes": 83,
+      "code_keccak256": "0x6e49e66782037c0555897870e29fa5e552daf4719552131a0abce779daec0a5d",
+      "fixture": "history.hex"
+    },
+    {
+      "name": "withdrawal",
+      "address": "0x00000961Ef480Eb55e80D19ad83579A64c007002",
+      "nonce": "0x1",
+      "code_bytes": 504,
+      "code_keccak256": "0x0345a365d2f4c5975b9f1599abe0a2ee76b7a3a731bc68781bd04c84e4858f50",
+      "fixture": "withdrawals.hex"
+    },
+    {
+      "name": "consolidation",
+      "address": "0x0000BBdDc7CE488642fb579F8B00f3a590007251",
+      "nonce": "0x1",
+      "code_bytes": 414,
+      "code_keccak256": "0x78c6cb5202685228bbcbfb992b1c4e116c7ec5ef11e25b8e92716cfc628ddd60",
+      "fixture": "consolidations.hex"
+    },
+    {
+      "name": "validator_deposit",
+      "address": "0x00000000219ab540356cbb839cbe05303d7705fa",
+      "nonce": "0x1",
+      "code_bytes": 6358,
+      "code_keccak256": "0x6c029a231254fadb724d63be769f75eedd66362df034a3e663252b49d062a666",
+      "fixture": "deposit.hex"
+    },
+    {
+      "name": "builder_deposit",
+      "address": "0x0000BFF46984E3725691FA540A8C7589300D8282",
+      "nonce": "0x1",
+      "code_bytes": 628,
+      "code_keccak256": "0x1dd29c1e0dbc3ab670d229dbd3438003ec9015c1df9058beeb64ff301b60b98d",
+      "fixture": "builder_deposits.hex"
+    },
+    {
+      "name": "builder_exit",
+      "address": "0x000064D678505AD48F8CCB093BC65613800E8282",
+      "nonce": "0x1",
+      "code_bytes": 458,
+      "code_keccak256": "0x90a0b24eb190d6c50f00f6f751dc4c2778658abf3631aceb80586c43f8bd9f2f",
+      "fixture": "builder_exits.hex"
+    },
+    {
+      "name": "deterministic_factory",
+      "address": "0x4e59b44847b379578588920cA78FbF26c0B4956C",
+      "nonce": "0xf69c",
+      "code_bytes": 69,
+      "code_keccak256": "0x2fa86add0aed31f33a762c9d88e807c475bd51d0f52bd0955754b2608f7e4989",
+      "fixture": "factory.hex"
+    }
+  ]
+}

@@ -13,12 +13,12 @@ from ethereum.forks.prague.state_tracker import (
 from ethereum.state import EMPTY_CODE_HASH, Account
 from ethereum_types.numeric import U256, Uint
 
-from system_contracts import CONTRACTS, Call, Fork, execute
-from system_contracts.context import Context, word
+from system_contracts import CONTRACTS, Fork
 from system_contracts.forks.prague import deposit
 
 from .conftest import CODE, USER, new_state
 from .evm import run_bytecode
+from .helpers import Call, Storage, execute, word
 
 VALUE = 32 * 10**18
 PUBKEY = bytes(range(48))
@@ -84,7 +84,7 @@ def compare(calls, count=0):
         reference, deposit.ADDRESS, Account(Uint(1), U256(0), EMPTY_CODE_HASH)
     )
     set_code(reference, deposit.ADDRESS, CODE[deposit.ADDRESS])
-    ctx = Context(reference, Call(deposit.ADDRESS, USER))
+    ctx = Storage(reference, Call(deposit.ADDRESS, USER))
     zero = bytes(32)
     for height in range(32):
         ctx.sstore(33 + height, int.from_bytes(zero))
@@ -239,12 +239,16 @@ def test_static_and_nonpayable():
     assert all(result.error for result in results)
     # A valid deposit in an inherited static frame fails at LOG1.
     reference = new_state()
-    ctx = Context(reference, call(calldata(), VALUE, static=True))
-    from system_contracts.context import StaticViolation
+    set_account(
+        reference, USER, Account(Uint(1), U256(VALUE), EMPTY_CODE_HASH)
+    )
+    result = execute(
+        reference, Fork.PRAGUE, call(calldata(), VALUE, static=True)
+    )
+    from .helpers import Error
 
-    with pytest.raises(StaticViolation):
-        deposit.execute(ctx)
-    assert not ctx.logs
+    assert result.error == Error.STATIC_VIOLATION
+    assert not result.logs
 
 
 @pytest.mark.parametrize(

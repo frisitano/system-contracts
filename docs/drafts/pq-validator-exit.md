@@ -44,8 +44,11 @@ an exit already applied. Signers must not generate multiple signatures at leaf 1
 
 `drafts/pq_validator_exit.py` provides `exit_message`, `check_signature`,
 `fee_state`, `request_fee`, `add_exit_request`, `process_system_call` and
-`execute_draft`. Call the last function with explicit EELS state, call frame,
-chain ID and a real `verify_xmss(public_key, message, signature)` dependency.
+`execute(evm: Evm, verify_xmss) -> None`. It consumes an actual EELS frame
+and sets `evm.output`. The chain ID comes from
+`evm.message.block_env.chain_id`; caller, calldata, value, block number and
+static mode likewise come from the frame. Bind a real
+`verify_xmss(public_key, message, signature)` dependency explicitly.
 There is **no default verifier**; host exceptions propagate and a false result
 reverts. No available or formally verified native verifier is asserted here.
 
@@ -56,7 +59,9 @@ between blocks and increase with same-block demand. Up to 16 FIFO records drain
 per system call. Nonempty system calldata disables further admission while
 still draining; an empty system call clears inhibition and resets its fee count.
 An ordinary uninhibited system call does not reset the admission fee state.
-Value, storage and logs share the existing EELS transaction snapshot wrapper.
+Storage and logs use the actual EELS journal and frame. The interpreter owns
+value transfer, commit and rollback; admission failures raise EELS `Revert`,
+and static writes raise EELS `WriteInStaticContext`.
 
 ## Assurance boundary
 
@@ -78,7 +83,9 @@ uv run --locked python examples/pq_exit.py
 uv run --locked pytest tests/test_pq_exit.py
 ```
 
-The example starts an EELS transaction state, queries the fee, submits a
+The example constructs actual EELS block, transaction and message objects,
+then calls `process_message_call` under an explicit opt-in handler scope. It
+queries the fee, submits a
 published signed test vector from a relayer, and drains the resulting 60-byte
 record through the system-call path. It prints each step and asserts storage,
 logs and balance effects. Its **fixture-only verifier is a demonstration aid**;
@@ -87,16 +94,28 @@ it accepts only one exact published tuple and does not implement XMSS.
 To use native cryptographic verification, pass your implementation directly:
 
 ```python
-result = execute_draft(
-    state,
-    call,
-    chain_id=chain_id,
-    verify_xmss=verify_lean_xmss,
-)
+from functools import partial
+
+from ethereum.forks.prague.vm.interpreter import process_message_call
+from system_contracts import Fork
+from system_contracts.eels import Contract, installed
+from system_contracts.drafts.pq_validator_exit import execute
+
+handler = partial(execute, verify_xmss=verify_lean_xmss)
+# Explicit draft fixture address and an actual EELS Message supplied by caller.
+with installed(
+    Fork.PRAGUE,
+    {address: Contract(handler, b"")},
+    verify=False,
+):
+    result = process_message_call(message)
 ```
 
 `verify_lean_xmss(key, digest, signature)` must return `True` only for a valid
 signature. The reference enforces exact length and leaf 1 before invoking it.
-The chain ID is encoded as a full 32-byte big-endian EVM word. This adapter
-models a selected native CALL frame over EELS state; it does not install an EVM
-interpreter hook or imply deployment at the example address.
+The frame's chain ID is encoded as a full 32-byte big-endian EVM word.
+`verify=False` selects direct handler execution without a canonical bytecode
+oracle; it does not disable the required XMSS callback. This explicit fixture
+registration installs no persistent interpreter hook and implies no allocated
+address, mainnet deployment or activation. The example uses empty account code
+for its arbitrary fixture address.

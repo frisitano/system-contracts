@@ -1,79 +1,73 @@
-# System Contracts
+# System contracts
 
-Executable Python reference specifications for Ethereum system contracts.
-The goal is a central, readable definition of contract behavior independent of
-whether an implementation uses deployed bytecode, host-supplied bytecode or
-native handlers.
+Readable Python specifications for Ethereum protocol contracts, built directly
+on [execution-specs](https://github.com/ethereum/execution-specs) (EELS).
+Handlers accept its `Evm` frame, like precompiles. EELS owns messages, value
+transfer, state journals, exceptions and rollback. There is no separate call,
+context, account or result model.
 
-The project takes its state model, types, fork-oriented organization and
-uv/just/pytest/ruff/mypy tooling from
-[execution-specs](https://github.com/ethereum/execution-specs). Its separate,
-versioned interface documentation is inspired by
-[execution-apis](https://github.com/ethereum/execution-apis). These are EVM call
-interfaces, not JSON-RPC methods or a new ABI for existing contracts.
+Tooling follows execution-specs: uv, just, pytest, Ruff and strict mypy. The
+central interface catalogue is inspired by
+[execution-apis](https://github.com/ethereum/execution-apis); these are EVM
+contract interfaces, not JSON-RPC methods or a new wire ABI.
 
-## Implemented scope
+## Coverage
 
-| Contract | First supported fork | Specification module |
+| Contract | Reference | Routing |
 | --- | --- | --- |
-| Beacon roots — EIP-4788 | Cancun | `forks/cancun/beacon_roots.py` |
-| Beacon roots — unchanged | Prague | `forks/prague/beacon_roots.py` |
-| Block-hash history — EIP-2935 | Prague | `forks/prague/history.py` |
-| Withdrawal requests — EIP-7002 | Prague | `forks/prague/withdrawals.py` |
-| Consolidation requests — EIP-7251 | Prague | `forks/prague/consolidations.py` |
+| Beacon roots, EIP-4788 | `forks/cancun/beacon_roots.py`, Prague copy | Cancun/Prague reference registry |
+| Validator deposit | `forks/cancun/deposit.py`, Prague copy | Cancun/Prague reference registry |
+| History, EIP-2935 | `forks/prague/history.py` | Prague reference registry |
+| Withdrawal requests, EIP-7002 | `forks/prague/withdrawals.py` | Prague reference registry |
+| Consolidation requests, EIP-7251 | `forks/prague/consolidations.py` | Prague reference registry |
+| Builder deposits and exits, EIP-8282 | `forks/amsterdam/` | Explicit opt-in; no active Prague system hooks |
+| Deterministic factory, EIP-7997 | `forks/prague/factory.py` | Separate deployment infrastructure |
 
-Each module exposes named Python operations and the contract's existing raw
-calldata/caller dispatcher. Shared Prague queue mechanics live in `queue.py`.
-The explicit fork registry never activates a contract by wall-clock inference.
-An opt-in [PQ voluntary-exit draft](docs/drafts/pq-validator-exit.md) models
-Kevaundray's PR #14 using explicit chain-ID and cryptographic-verifier inputs.
-It is not registered as a deployed fork or allocated a protocol address.
-Other draft builder, PQ and preregistration contracts remain out of scope.
+These cover the seven deployed consensus-facing bytecode contracts in our
+[fixed-block mainnet inventory](docs/inventory.md), plus the deterministic
+factory. This is not a catalogue of every application contract. Deployment
+alone does not establish activation: the observed configuration lists five
+current protocol contracts; both builder contracts were deployed ahead of
+system-hook activation. The references do not implement full block processing.
 
-## Get started
+The [PQ voluntary-exit draft](docs/drafts/pq-validator-exit.md) is opt-in,
+separate from deployed coverage, with a mandatory external XMSS verifier.
+No cryptographic verification implementation is supplied.
 
-Install [uv](https://docs.astral.sh/uv/), then:
+## Run
 
 ```sh
 uv sync --locked
 uv run --locked pytest
-uv run --locked ruff check .
 uv run --locked ruff format --check .
+uv run --locked ruff check .
 uv run --locked mypy
 uv run --locked python examples/withdrawal.py
 uv run --locked python examples/pq_exit.py
 ```
 
-With [just](https://just.systems/) installed, `just check` runs the same checks.
-Dependencies and Python are pinned by `uv.lock` and `.python-version`; EELS is
-pinned to `8fd0475c91acc1d2ccc5295a5167f6cbc7e9d7ca` rather than a moving branch.
+`just check` runs the checks. EELS is pinned to
+`8fd0475c91acc1d2ccc5295a5167f6cbc7e9d7ca` in the dependency and lockfile.
 
-## What this version establishes
+## Execution and assurance
 
-The handlers use real EELS `Address`, `U256`, `TransactionState`, storage and
-transaction snapshots. The call wrapper commits state and logs only on success
-and models value transfer and static-write rejection. The modules specify the
-EL contract behavior, not CL eligibility or withdrawal authority.
+Each `execute(evm: Evm) -> None` sets `evm.output`. Named operations expose
+readable logic; small helpers encode words and access the actual EELS journal.
+The [scoped interpreter adapter](docs/eels.md) runs handlers during real EELS
+message processing, including nested calls. Its default verification mode also
+executes canonical bytecode, comparing effects and retaining the bytecode gas
+and error result. It provides no speedup. Opt-in semantic mode skips that
+oracle; most handlers then have **no complete execution gas schedule**.
 
-Tests run the canonical bytecode through the actual pinned EELS EVM and compare
-success/revert, return bytes, logs, account balances and storage after stateful
-call traces. Fixtures are committed with exact upstream paths and SHA-256 hashes.
+Tests compare selected stateful traces against canonical bytecode. Passing
+vectors is not a universal equivalence proof or a production native replacement.
+CL eligibility, full-fork processing, tracing and witness equivalence remain
+outside scope. The interpreter adapter is process-global and serial; semantic
+execution is not CPU-bounded by the bytecode gas budget. Do not serve untrusted
+workloads using this research adapter.
 
-**This is a semantic reference, not a production native replacement.** It does
-not model opcode gas charges, out-of-gas behavior, warm/cold accesses, refunds,
-witnesses, tracing, nested call frames, delegation, or transaction validity.
-Selected differential tests are evidence for the exercised cases, not a proof
-of equivalence for every input or fork. The reference can run without a gas
-budget, so do not expose it to untrusted, unbounded workloads as a service.
-
-## Specification and interface
-
-- [Architecture and call boundary](docs/specification.md)
-- [Contract inputs, outputs and state layouts](docs/contracts/README.md)
-- [Machine-readable interface catalogue](api/contracts.json)
-- [Pinned sources and bytecode provenance](tests/fixtures/sources.json)
+- [Execution boundary](docs/specification.md)
+- [Interfaces and layouts](docs/contracts/README.md)
+- [Machine-readable catalogue](api/contracts.json)
+- [Inventory and exclusions](docs/inventory.md)
 - [Third-party provenance](THIRD_PARTY.md)
-
-Contributions should favor explicit state transitions and readable functions.
-Add a fork-specific module when behavior changes, preserve historical rules,
-and extend differential vectors before claiming new correspondence.
