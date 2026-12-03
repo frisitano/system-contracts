@@ -1,0 +1,8 @@
+{
+  "repository": "https://github.com/ethereum/leanxmss-evm-verifier",
+  "pull_request": 14,
+  "revision": "593b5927a228ccc59fcdff11a4934e50e52e0afc",
+  "path": "contracts/test/vectors/leanxmss_exit.json",
+  "sha256": "b1ef3a58e093d3f25460db95f8b09a9902298cdeb96a42bb602cffc3cf582234",
+  "classification": "draft only; tests use fixture recognition, not native cryptographic verification"
+}

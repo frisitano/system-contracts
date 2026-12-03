@@ -63,7 +63,17 @@ def execute(state: TransactionState, fork: Fork, call: Call) -> Result:
     an EELS interpreter patch, a transaction processor, or gas-equivalent
     native substitution. Unknown addresses raise KeyError, not fake success.
     """
-    handler = CONTRACTS[fork][call.address]
+    return execute_handler(state, call, CONTRACTS[fork][call.address])
+
+
+def execute_handler(
+    state: TransactionState, call: Call, handler: Handler
+) -> Result:
+    """Execute an explicitly selected reference handler atomically.
+
+    Permit opt-in draft handlers without adding them to a deployed fork's
+    address registry. This wrapper does not perform gas metering.
+    """
     pending = copy_tx_state(state)
     ctx = Context(pending, call)
     try:

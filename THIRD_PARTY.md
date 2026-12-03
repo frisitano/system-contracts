@@ -12,3 +12,10 @@ its newly authored material. Upstream material retains its original terms.
 - Tooling/organization are inspired by execution-specs and interface
   documentation by execution-apis. No upstream client or API source tree is
   vendored here.
+
+The opt-in PQ exit reference translates the algorithm in the MIT-marked
+`PQValidatorExit.sol` and `RequestQueue.sol` from
+`ethereum/leanxmss-evm-verifier@593b5927a228ccc59fcdff11a4934e50e52e0afc`.
+Published exit vectors and exact provenance are recorded in
+`tests/fixtures/pq_exit_sources.json`; the fixture-recognition test callback is
+not a cryptographic verifier. The upstream source attribution is retained here.
