@@ -1,6 +1,6 @@
 """Check the draft's encoding and state rules with a fixture-only verifier.
 
-The callback below recognizes exact published fixture tuples. It is NOT an
+The callback below recognizes exact Rust-generated fixture tuples. It is NOT an
 XMSS implementation, and these tests establish no cryptographic correctness.
 """
 
@@ -101,7 +101,7 @@ def store(state, slot, value):
 
 
 @pytest.mark.parametrize("index", [0, 1])
-def test_message_matches_published_vector(index):
+def test_message_matches_rust_generated_vector(index):
     assert pq.EXIT_DOMAIN == decode_hex(VECTORS["exitDomain"])
     assert pq.exit_message(CHAIN_ID, request(index)[1:49]) == decode_hex(
         VECTORS["exits"][index]["message"]
@@ -307,7 +307,7 @@ def test_leaf_rejected_before_verifier_even_if_callback_accepts():
     assert isinstance(result.error, Revert) and state == before
 
 
-def test_default_python_dependency_verifies_published_leaf_one_exit():
+def test_default_python_dependency_verifies_generated_leaf_one_exit():
     state = setup()
     call = Call(ADDRESS, USER, request(), value=U256(1))
     message = message_for(state, call)
