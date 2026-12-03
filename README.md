@@ -25,7 +25,10 @@ interfaces, not JSON-RPC methods or a new ABI for existing contracts.
 Each module exposes named Python operations and the contract's existing raw
 calldata/caller dispatcher. Shared Prague queue mechanics live in `queue.py`.
 The explicit fork registry never activates a contract by wall-clock inference.
-Draft builder, PQ and preregistration contracts are not implemented yet.
+An opt-in [PQ voluntary-exit draft](docs/drafts/pq-validator-exit.md) models
+Kevaundray's PR #14 using explicit chain-ID and cryptographic-verifier inputs.
+It is not registered as a deployed fork or allocated a protocol address.
+Other draft builder, PQ and preregistration contracts remain out of scope.
 
 ## Get started
 
@@ -38,6 +41,7 @@ uv run --locked ruff check .
 uv run --locked ruff format --check .
 uv run --locked mypy
 uv run --locked python examples/withdrawal.py
+uv run --locked python examples/pq_exit.py
 ```
 
 With [just](https://just.systems/) installed, `just check` runs the same checks.

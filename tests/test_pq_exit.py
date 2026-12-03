@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 from ethereum.forks.prague.state_tracker import (
     copy_tx_state,
+    get_account,
     set_account,
 )
 from ethereum.state import EMPTY_CODE_HASH, Account, Address
@@ -191,3 +192,75 @@ def test_static_and_missing_or_unavailable_verifier_fail_closed():
     assert result.error == Error.STATIC_VIOLATION
     assert all(ADDRESS not in registry for registry in CONTRACTS.values())
     assert ADDRESS not in CONTRACTS[Fork.PRAGUE]
+
+
+def test_underpayment_reverts_before_verification_and_overpay_is_retained():
+    state = setup()
+    before = copy_tx_state(state)
+
+    def unexpected_verification(key, message, signature):
+        raise AssertionError("underpaid calls must not invoke verification")
+
+    result = pq.execute_draft(
+        state,
+        Call(ADDRESS, USER, request(), block_number=U256(1)),
+        chain_id=CHAIN_ID,
+        verify_xmss=unexpected_verification,
+    )
+    assert result.error == Error.REVERT and state == before
+    initial_balance = int(get_account(state, USER).balance)
+    assert run(state, request(), value=17).error is None
+    assert get_account(state, ADDRESS).balance == 17
+    assert get_account(state, USER).balance == initial_balance - 17
+
+
+def test_fee_rolls_forward_without_mutating_on_query():
+    state = setup()
+    ctx = Context(state, Call(ADDRESS, USER))
+    ctx.sstore(pq.EXCESS_SLOT, 34)
+    ctx.sstore(pq.COUNT_SLOT, 16)
+    ctx.sstore(pq.LAST_BLOCK_SLOT, 10)
+    before = copy_tx_state(state)
+    # A read at block 12 decays (34 + 16) by 2 * 2, but writes nothing.
+    fee = pq.request_fee(46, 0)
+    assert run(state, block=12).output == word(fee)
+    assert state == before
+    assert run(state, request(), value=fee, block=12).error is None
+    assert ctx.sload(pq.EXCESS_SLOT) == 46
+    assert ctx.sload(pq.COUNT_SLOT) == 1
+    assert ctx.sload(pq.LAST_BLOCK_SLOT) == 12
+
+
+def test_fifo_drains_at_most_16_and_retains_remaining_request():
+    state = setup()
+    first, second = request(0), request(1)
+    for _ in range(16):
+        assert run(state, first, value=100, block=1).error is None
+    assert run(state, second, caller=OTHER, value=100, block=2).error is None
+    drained = run(state, caller=SYSTEM_ADDRESS, block=2)
+    assert drained.output == (bytes(USER) + first[:40]) * 16
+    ctx = Context(state, Call(ADDRESS, USER))
+    assert ctx.sload(pq.HEAD_SLOT) == 16
+    assert ctx.sload(pq.TAIL_SLOT) == 17
+    assert run(state, caller=SYSTEM_ADDRESS, block=2).output == (
+        bytes(OTHER) + second[:40]
+    )
+    assert ctx.sload(pq.HEAD_SLOT) == ctx.sload(pq.TAIL_SLOT) == 0
+
+
+def test_leaf_rejected_before_verifier_even_if_callback_accepts():
+    state = setup()
+    bad_leaf = bytearray(request())
+    bad_leaf[40:44] = (0).to_bytes(4, "little")
+
+    def unexpected_verification(key, message, signature):
+        raise AssertionError("leaf admission check must precede verifier")
+
+    before = copy_tx_state(state)
+    result = pq.execute_draft(
+        state,
+        Call(ADDRESS, USER, bytes(bad_leaf), value=U256(1)),
+        chain_id=CHAIN_ID,
+        verify_xmss=unexpected_verification,
+    )
+    assert result.error == Error.REVERT and state == before

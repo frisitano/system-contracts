@@ -4,7 +4,10 @@ This is an **opt-in semantic reference**, not a deployed Ethereum contract or
 an activated fork. It translates Kevaundray's
 [PR #14](https://github.com/ethereum/leanxmss-evm-verifier/pull/14) at
 `593b5927a228ccc59fcdff11a4934e50e52e0afc`, specifically
-`PQValidatorExit.sol` and its `RequestQueue.sol` base. No address is allocated
+[`PQValidatorExit.sol`](https://github.com/ethereum/leanxmss-evm-verifier/blob/593b5927a228ccc59fcdff11a4934e50e52e0afc/contracts/src/PQValidatorExit.sol)
+and its
+[`RequestQueue.sol`](https://github.com/ethereum/leanxmss-evm-verifier/blob/593b5927a228ccc59fcdff11a4934e50e52e0afc/contracts/src/RequestQueue.sol)
+base. No address is allocated
 or added to the deployed-fork registry.
 
 ## Request and authorization
@@ -65,3 +68,35 @@ cryptographic validity. Full native verification, gas/OOG parity, a differential
 Solidity execution replay and CL integration remain unperformed. The source
 proposal's fee/queue rules differ from the deployed Prague withdrawal queue;
 it is deliberately not routed through that contract's dispatcher.
+
+## Run the reference
+
+From the repository root:
+
+```sh
+uv run --locked python examples/pq_exit.py
+uv run --locked pytest tests/test_pq_exit.py
+```
+
+The example starts an EELS transaction state, queries the fee, submits a
+published signed test vector from a relayer, and drains the resulting 60-byte
+record through the system-call path. It prints each step and asserts storage,
+logs and balance effects. Its **fixture-only verifier is a demonstration aid**;
+it accepts only one exact published tuple and does not implement XMSS.
+
+To use native cryptographic verification, pass your implementation directly:
+
+```python
+result = execute_draft(
+    state,
+    call,
+    chain_id=chain_id,
+    verify_xmss=verify_lean_xmss,
+)
+```
+
+`verify_lean_xmss(key, digest, signature)` must return `True` only for a valid
+signature. The reference enforces exact length and leaf 1 before invoking it.
+The chain ID is encoded as a full 32-byte big-endian EVM word. This adapter
+models a selected native CALL frame over EELS state; it does not install an EVM
+interpreter hook or imply deployment at the example address.
