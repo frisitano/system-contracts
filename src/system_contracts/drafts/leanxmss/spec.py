@@ -22,6 +22,7 @@ SIGNATURE_LENGTH = 2404
 LAYER_LENGTH = 1200
 CHAIN_COUNT = 58
 TREE_HEIGHT = 16
+ZERO_WORD = U256(0)
 SOURCE_REVISION = "cf5af0a662371f748bee3e9d3111ff7c406b4219"
 
 
@@ -38,37 +39,39 @@ def _hash(data: bytes) -> XmssHash:
 
 def _address(
     parameter: XmssHash,
-    layer: int,
-    key: int,
-    kind: int,
+    layer: U256,
+    key: U256,
+    kind: U256,
     *,
-    step: int = 0,
-    level: int = 0,
+    step: U256 = ZERO_WORD,
+    level: U256 = ZERO_WORD,
 ) -> bytes:
     """Encode P | A: parameter16, lo4 LE, hi3 LE, type/step1, zeros8."""
-    return (
-        parameter
-        + key.to_bytes(4, "little")
-        + bytes((level, 0, layer << 7, kind | (step << 5)))
-        + bytes(8)
-    )
+    # Serialize bounded word fields in the little-endian address layout.
+    lo: bytes = key.to_le_bytes32()[:4]
+    hi: bytes = (level | (layer << U256(23))).to_le_bytes32()[:3]
+    tag: bytes = (kind | (step << U256(5))).to_le_bytes32()[:1]
+    return parameter + lo + hi + tag + bytes(8)
 
 
 def _layer_root(
-    parameter: XmssHash, layer: int, key: int, message: bytes, signature: bytes
+    parameter: XmssHash,
+    layer: U256,
+    key: U256,
+    message: bytes,
+    signature: bytes,
 ) -> XmssHash | None:
     """Decode the digest, finish 58 chains and ascend the 16-node path."""
     # Derive the chain digits from this layer's domain-separated message hash.
     randomizer: bytes = signature[:16]
-    digest: int = int.from_bytes(
-        _hash(_address(parameter, layer, key, 12) + message + randomizer),
-        "little",
+    digest = U256.from_le_bytes(
+        _hash(_address(parameter, layer, key, U256(12)) + message + randomizer)
     )
-    digits: list[int] = [
-        (digest >> (2 * index)) & 3 for index in range(CHAIN_COUNT)
+    digits: list[U256] = [
+        (digest >> U256(2 * index)) & U256(3) for index in range(CHAIN_COUNT)
     ]
     # The last six two-bit digits must be zero as well as summing to 106.
-    if digest >> 116 or sum(digits) != 106:
+    if digest >> U256(116) or sum(digits, U256(0)) != U256(106):
         return None
 
     # A signature supplies intermediate chain values, not their endpoints.
@@ -76,26 +79,32 @@ def _layer_root(
     for index, digit in enumerate(digits):
         offset: int = 16 + index * 16
         value = XmssHash(signature[offset : offset + 16])
-        for step in range(digit, 3):
+        # Convert only at Python's iteration boundary; chain steps are words.
+        for step in range(int(digit), 3):
             value = _hash(
-                _address(parameter, layer, key, 1, step=step)
+                _address(parameter, layer, key, U256(1), step=U256(step))
                 + value
-                + index.to_bytes(16, "little")
+                + U256(index).to_le_bytes32()[:16]
             )
         ends.append(value)
 
     # Compress the completed endpoints into the one-time-signature leaf.
-    node: XmssHash = _hash(_address(parameter, layer, key, 2) + b"".join(ends))
+    node: XmssHash = _hash(
+        _address(parameter, layer, key, U256(2)) + b"".join(ends)
+    )
 
     # Each level signs the parent index; the current low bit selects order.
-    position: int = key
+    position: U256 = key
     for level in range(1, TREE_HEIGHT + 1):
         offset = 944 + (level - 1) * 16
         sibling = XmssHash(signature[offset : offset + 16])
-        children: bytes = sibling + node if position & 1 else node + sibling
-        position >>= 1
+        children: bytes = (
+            sibling + node if position & U256(1) else node + sibling
+        )
+        position >>= U256(1)
         node = _hash(
-            _address(parameter, layer, position, 3, level=level) + children
+            _address(parameter, layer, position, U256(3), level=U256(level))
+            + children
         )
     return node
 
@@ -112,18 +121,22 @@ def verify(public_key: bytes, message: bytes, signature: bytes) -> bool:
     # Split the trusted public key into its root and public hash parameter.
     expected_root = XmssHash(public_key[:16])
     parameter = XmssHash(public_key[16:])
-    leaf: int = int.from_bytes(signature[:4], "little")
+    leaf = U256.from_le_bytes(signature[:4])
 
     # The bottom layer signs the application message at the submitted index.
     bottom: XmssHash | None = _layer_root(
-        parameter, 0, leaf, message, signature[4 : 4 + LAYER_LENGTH]
+        parameter, U256(0), leaf, message, signature[4 : 4 + LAYER_LENGTH]
     )
     if bottom is None:
         return False
 
     # The top layer signs the bottom root using the bottom tree's number.
     top: XmssHash | None = _layer_root(
-        parameter, 1, leaf >> 16, bottom, signature[4 + LAYER_LENGTH :]
+        parameter,
+        U256(1),
+        leaf >> U256(16),
+        bottom,
+        signature[4 + LAYER_LENGTH :],
     )
 
     # Both valid codewords and a matching public root are required.

@@ -21,6 +21,10 @@ digits zero. The verifier completes each chain, hashes its 58 endpoints into
 a leaf and ascends a 16-level authentication path. The top layer signs the
 bottom root; verification compares the final root with the public key.
 
+Digest, chain digits, leaf/tree indices and hash-address fields use EELS
+`U256` words. Python loop counters and byte offsets remain host integers;
+conversion occurs explicitly at iteration and serialization boundaries.
+
 `verify` supports any uint32 leaf index and returns false for malformed input
 widths. It does not impose a signing-use policy, prevent leaf reuse or decide
 which messages callers may sign. Preregistration separately requires leaf 0;
