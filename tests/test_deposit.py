@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-from importlib.resources import files as runtime_files
 from pathlib import Path
 
 import pytest
@@ -15,7 +14,7 @@ from ethereum.state import EMPTY_CODE_HASH, Account
 from ethereum_types.numeric import U256, Uint
 
 from system_contracts import CONTRACTS, Fork
-from system_contracts.bytecode import CONTRACT_PACKAGES
+from system_contracts.bytecode import load_runtime
 from system_contracts.forks.muir_glacier.validators.deposit import (
     spec as deposit,
 )
@@ -75,11 +74,7 @@ def register_deposit(monkeypatch):
     monkeypatch.setitem(
         CODE,
         deposit.ADDRESS,
-        bytes.fromhex(
-            runtime_files(CONTRACT_PACKAGES["deposit"])
-            .joinpath("runtime.hex")
-            .read_text()
-        ),
+        load_runtime("deposit"),
     )
 
 

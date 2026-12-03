@@ -5,7 +5,7 @@ The Python definition follows Ignacio Hagopian's current
 `032311a17d2478576c7711006380c3876cba534d`, and its
 [execution-specs PR4084](https://github.com/ethereum/execution-specs/pull/4084)
 integration at `dc9cc667f4e23a0bd2d1506175e8c776f81143b4`.
-The colocated `runtime.hex` is byte-identical to that EELS PR's validator
+The `tests/fixtures/bytecode/pq_validator_registration.hex` fixture is byte-identical to that EELS PR's validator
 runtime. It is an experimental upstream artifact, not a mainnet deployment.
 No address or fork activation is selected by this package. Builder PQ
 registration has a separate [builder specification](pq-builder-registration.md).

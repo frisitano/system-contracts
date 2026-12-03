@@ -1,7 +1,7 @@
 # leanXMSS cryptographic dependency
 
 `drafts/leanxmss` is a separate specification package containing
-`spec.py` and `runtime.hex`. It represents a dependency of the PQ contracts,
+`spec.py`; its runtime fixture lives at tests/fixtures/bytecode/leanxmss.hex. It represents a dependency of the PQ contracts,
 not an independently deployed mainnet precompile or system contract. No address
 is allocated and nothing is added to active fork dispatch.
 

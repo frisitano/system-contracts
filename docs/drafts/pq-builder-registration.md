@@ -5,7 +5,7 @@ This validator-independent draft follows Ignacio's
 `032311a17d2478576c7711006380c3876cba534d` and
 [execution-specs PR4084](https://github.com/ethereum/execution-specs/pull/4084)
 at `dc9cc667f4e23a0bd2d1506175e8c776f81143b4`.
-Its colocated 1607-byte runtime matches both pinned upstreams. The proposal is
+Its 1607-byte fixture at tests/fixtures/bytecode/pq_builder_registration.hex matches both pinned upstreams. The proposal is
 [EIP-8483 / PR12609](https://github.com/ethereum/EIPs/pull/12609); its older text
 snapshot has different queue/fee parameters, so the current implementation pins
 above are authoritative for this reference. No deployed address or activation

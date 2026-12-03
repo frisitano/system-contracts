@@ -2,7 +2,6 @@
 
 from dataclasses import replace
 from functools import partial
-from importlib.resources import files
 
 import pytest
 from ethereum.forks.prague.state_tracker import (
@@ -20,6 +19,7 @@ from ethereum_types.numeric import U64, U256
 import system_contracts.utils.fees as fees
 import system_contracts.utils.queue as queue
 from system_contracts import CONTRACTS, Fork
+from system_contracts.bytecode import load_runtime
 from system_contracts.drafts import registration as registration_policy
 from system_contracts.drafts.builders.pq_registration import spec as pq
 from system_contracts.eels import Contract, installed
@@ -31,11 +31,7 @@ from .test_pq_registration import VECTORS, decode_hex
 
 ADDRESS = Address(b"\xbd" * 20)  # Test address, not an allocated predeploy.
 CHAIN_ID = U256(VECTORS["chainId"])
-RUNTIME = bytes.fromhex(
-    files("system_contracts.drafts.builders.pq_registration")
-    .joinpath("runtime.hex")
-    .read_text()
-)
+RUNTIME = load_runtime("pq_builder_registration")
 
 
 @pytest.fixture

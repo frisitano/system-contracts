@@ -30,7 +30,7 @@
       ],
       "domain": "history",
       "reference_module": "forks/cancun/history/beacon_roots/spec.py",
-      "runtime": "forks/cancun/history/beacon_roots/runtime.hex"
+      "runtime": "tests/fixtures/bytecode/beacon_roots.hex"
     },
     {
       "name": "history",
@@ -56,7 +56,7 @@
       ],
       "domain": "history",
       "reference_module": "forks/prague/history/block_hashes/spec.py",
-      "runtime": "forks/prague/history/block_hashes/runtime.hex"
+      "runtime": "tests/fixtures/bytecode/history.hex"
     },
     {
       "name": "withdrawals",
@@ -92,7 +92,7 @@
       ],
       "domain": "validators",
       "reference_module": "forks/prague/validators/withdrawals/spec.py",
-      "runtime": "forks/prague/validators/withdrawals/runtime.hex",
+      "runtime": "tests/fixtures/bytecode/withdrawals.hex",
       "input_schema": "ValidatorWithdrawalRequestInput",
       "output_schema": "ValidatorWithdrawalRequest",
       "schema_module": "forks/prague/validators/withdrawals/spec.py"
@@ -131,7 +131,7 @@
       ],
       "domain": "validators",
       "reference_module": "forks/prague/validators/consolidations/spec.py",
-      "runtime": "forks/prague/validators/consolidations/runtime.hex",
+      "runtime": "tests/fixtures/bytecode/consolidations.hex",
       "input_schema": "ValidatorConsolidationRequestInput",
       "output_schema": "ValidatorConsolidationRequest",
       "schema_module": "forks/prague/validators/consolidations/spec.py"
@@ -172,7 +172,7 @@
       "domain": "validators",
       "reference_module": "forks/muir_glacier/validators/deposit/spec.py",
       "solidity_interface": "forks/muir_glacier/validators/deposit/interface.sol",
-      "runtime": "forks/muir_glacier/validators/deposit/runtime.hex",
+      "runtime": "tests/fixtures/bytecode/deposit.hex",
       "input_schema": "ValidatorDepositRequestInput",
       "output_schema": "ValidatorDepositRequest",
       "schema_module": "forks/muir_glacier/validators/deposit/spec.py"
@@ -192,7 +192,7 @@
         }
       ],
       "domain": "builders",
-      "runtime": "forks/amsterdam/builders/deposits/runtime.hex",
+      "runtime": "tests/fixtures/bytecode/builder_deposits.hex",
       "input_schema": "BuilderDepositRequest",
       "output_schema": "BuilderDepositRequest",
       "schema_module": "forks/amsterdam/builders/deposits/spec.py"
@@ -212,7 +212,7 @@
         }
       ],
       "domain": "builders",
-      "runtime": "forks/amsterdam/builders/exits/runtime.hex",
+      "runtime": "tests/fixtures/bytecode/builder_exits.hex",
       "input_schema": "BuilderExitRequestInput",
       "output_schema": "BuilderExitRequest",
       "schema_module": "forks/amsterdam/builders/exits/spec.py"
@@ -228,7 +228,7 @@
       "output_bytes": 20,
       "status": "deployed infrastructure, not a privileged system hook",
       "domain": "deployment",
-      "runtime": "forks/prague/deployment/factory/runtime.hex"
+      "runtime": "tests/fixtures/bytecode/factory.hex"
     }
   ],
   "drafts": [
@@ -242,7 +242,7 @@
       "max_dequeued_per_call": 1024,
       "verifier": "drafts/leanxmss Python leaf-zero verifier; override supported",
       "source_revision": "032311a17d2478576c7711006380c3876cba534d",
-      "runtime": "drafts/validators/pq_registration/runtime.hex",
+      "runtime": "tests/fixtures/bytecode/pq_validator_registration.hex",
       "target_per_block": 512,
       "pre_fork_fee_wei": 500000000000000,
       "integration_revision": "dc9cc667f4e23a0bd2d1506175e8c776f81143b4",
@@ -260,7 +260,7 @@
       "max_dequeued_per_call": 1024,
       "verifier": "drafts/leanxmss Python leaf-zero verifier; override supported",
       "source_revision": "032311a17d2478576c7711006380c3876cba534d",
-      "runtime": "drafts/builders/pq_registration/runtime.hex",
+      "runtime": "tests/fixtures/bytecode/pq_builder_registration.hex",
       "target_per_block": 2,
       "pre_fork_fee_wei": 500000000000000,
       "integration_revision": "dc9cc667f4e23a0bd2d1506175e8c776f81143b4",
@@ -304,7 +304,7 @@
       "name": "leanxmss",
       "status": "cryptographic dependency; not a deployed or registered system contract",
       "reference_module": "drafts/leanxmss/spec.py",
-      "runtime": "drafts/leanxmss/runtime.hex",
+      "runtime": "tests/fixtures/bytecode/leanxmss.hex",
       "runtime_scope": "upstream leaf-zero-only test wrapper",
       "python_scope": "full two-layer verifier plus leaf-zero wrapper",
       "source_revision": "cf5af0a662371f748bee3e9d3111ff7c406b4219"

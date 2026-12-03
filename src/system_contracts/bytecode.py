@@ -1,11 +1,12 @@
-"""Read runtime.hex beside each contract spec using package resources.
+"""Load pinned bytecode fixtures from source or installed distribution data.
 
-These are canonical deployed runtimes, not compiled interface files. Loading
-them neither deploys accounts nor initializes constructor state. Drafts without
-a pinned runtime remain outside this catalogue.
+Fixtures include deployed runtimes and pinned experimental references. Loading
+them neither deploys accounts nor initializes constructor state. CODE contains
+only the deployed reference set; drafts without supplied bytecode stay absent.
 """
 
-from importlib.resources import files
+from importlib.metadata import distribution
+from pathlib import Path
 
 CONTRACT_PACKAGES = {
     "beacon_roots": "system_contracts.forks.cancun.history.beacon_roots",
@@ -21,10 +22,36 @@ CONTRACT_PACKAGES = {
 }
 
 
+RUNTIME_FILES = {
+    name: f"{name}.hex"
+    for name in (
+        *CONTRACT_PACKAGES,
+        "pq_validator_registration",
+        "pq_builder_registration",
+        "leanxmss",
+    )
+}
+
+
 def load_runtime(name: str) -> bytes:
-    """Load the same canonical bytes from a checkout or installed package."""
-    package = CONTRACT_PACKAGES[name]
-    return bytes.fromhex(files(package).joinpath("runtime.hex").read_text())
+    """Load named fixtures without registering drafts as deployed contracts."""
+    filename = RUNTIME_FILES[name]
+    repository = Path(__file__).resolve().parents[2]
+    source = repository / "tests" / "fixtures" / "bytecode" / filename
+    if source.is_file():
+        return bytes.fromhex(source.read_text())
+
+    # Wheels install the same fixtures as data files, not as a test package.
+    installed = distribution("system-contracts")
+    for resource in installed.files or ():
+        if tuple(resource.parts[-4:]) == (
+            "share",
+            "system-contracts",
+            "bytecode",
+            filename,
+        ):
+            return bytes.fromhex(installed.locate_file(resource).read_text())
+    raise FileNotFoundError(f"missing bytecode fixture: {filename}")
 
 
 CODE = {name: load_runtime(name) for name in CONTRACT_PACKAGES}

@@ -10,6 +10,7 @@ from ethereum.forks.prague.vm.exceptions import Revert
 from ethereum.state import Address
 
 from system_contracts import Fork
+from system_contracts.bytecode import load_runtime
 from system_contracts.drafts.leanxmss import spec as xmss
 from system_contracts.eels import Contract, installed
 
@@ -20,11 +21,7 @@ VECTORS = json.loads(
     (Path(__file__).parent / "fixtures/leanxmss_vectors.json").read_text()
 )["vectors"]
 ADDRESS = Address(b"\xcc" * 20)  # Test-only, not an allocated address.
-RUNTIME = bytes.fromhex(
-    files("system_contracts.drafts.leanxmss")
-    .joinpath("runtime.hex")
-    .read_text()
-)
+RUNTIME = load_runtime("leanxmss")
 
 
 def decode(value):

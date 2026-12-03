@@ -48,7 +48,7 @@ remain in force. The EELS interpreter owns the entire frame lifecycle.
 Runtime and fixture are copied from EIP-7997 at EIPs revision
 `66cf1f2ba4455873a82a59798baa28684d957528`, `EIPS/eip-7997.md`, CC0-1.0.
 `tests/fixtures/factory-sources.json` records exact source and runtime SHA-256;
-`forks/prague/deployment/factory/runtime.hex` is the single runtime source, loaded by the module.
+`tests/fixtures/bytecode/factory.hex` is the single runtime source, loaded by the module.
 The factory runtime is also the one identified in the owner's finalized-block
 inventory; this module does not itself query chain state or establish activation.
 

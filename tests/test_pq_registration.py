@@ -7,7 +7,6 @@ XMSS implementation, and these tests establish no cryptographic correctness.
 import json
 from dataclasses import replace
 from functools import partial
-from importlib.resources import files
 from pathlib import Path
 
 import pytest
@@ -26,6 +25,7 @@ from ethereum_types.numeric import U64, U256
 import system_contracts.utils.fees as fees
 import system_contracts.utils.queue as queue
 from system_contracts import CONTRACTS, Fork
+from system_contracts.bytecode import load_runtime
 from system_contracts.drafts import registration as registration_policy
 from system_contracts.drafts.validators.pq_registration import (
     spec as pq,
@@ -44,11 +44,7 @@ VECTORS = json.loads(
 # An arbitrary test address, not an allocation or deployment claim.
 ADDRESS = Address(b"\xba" * 20)
 CHAIN_ID = U256(VECTORS["chainId"])
-RUNTIME = bytes.fromhex(
-    files("system_contracts.drafts.validators.pq_registration")
-    .joinpath("runtime.hex")
-    .read_text()
-)
+RUNTIME = load_runtime("pq_validator_registration")
 
 
 @pytest.fixture(autouse=True)

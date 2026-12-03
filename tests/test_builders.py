@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-from importlib.resources import files as runtime_files
 from pathlib import Path
 
 import pytest
@@ -11,7 +10,7 @@ from ethereum.state import EMPTY_CODE_HASH, Account
 from ethereum_types.numeric import U256, Uint
 
 from system_contracts import CONTRACTS, SYSTEM_ADDRESS, Fork
-from system_contracts.bytecode import CONTRACT_PACKAGES
+from system_contracts.bytecode import load_runtime
 from system_contracts.forks.amsterdam.builders.deposits import (
     spec as builder_deposits,
 )
@@ -41,11 +40,7 @@ def isolated_builder_dispatch(monkeypatch):
     """
     for module in MODULES:
         name = RUNTIME_NAMES[module]
-        code = bytes.fromhex(
-            runtime_files(CONTRACT_PACKAGES[name])
-            .joinpath("runtime.hex")
-            .read_text()
-        )
+        code = load_runtime(name)
         monkeypatch.setitem(CODE, module.ADDRESS, code)
         monkeypatch.setitem(
             CONTRACTS[Fork.PRAGUE], module.ADDRESS, module.execute
@@ -97,11 +92,7 @@ def request(module, caller=USER, payload=None, value=None, **kwargs):
 def test_fixture_provenance():
     sources = json.loads((FIXTURES / "builders-sources.json").read_text())
     for name, source in sources.items():
-        code = bytes.fromhex(
-            runtime_files(CONTRACT_PACKAGES[name])
-            .joinpath("runtime.hex")
-            .read_text()
-        )
+        code = load_runtime(name)
         assert hashlib.sha256(code).hexdigest() == source["sha256"]
         assert source["mainnet_block"] == 26548293
 

@@ -5,7 +5,7 @@ pragma solidity ^0.8.20;
 /// @notice Canonical Solidity implementation, not introduced by EIP-6110:
 /// https://github.com/ethereum/solidity-deposit-contract/blob/5bf2741b50c58b844225f89018041c5d54726f8e/deposit_contract.sol
 /// @dev EIP-6110 consumes its logs: https://eips.ethereum.org/EIPS/eip-6110.
-/// This interface preserves selectors/event layout; it did not build runtime.hex.
+/// This interface preserves selectors/event layout; it did not build the canonical runtime.
 interface IValidatorDeposit {
     event DepositEvent(
         bytes pubkey,

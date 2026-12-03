@@ -42,9 +42,12 @@ files = ["src", "tests/helpers.py", "tests/test_packed_records.py"]
 follow_imports = "silent"
 
 [tool.setuptools.package-data]
-"*" = ["runtime.hex", "interface.sol"]
+"*" = ["interface.sol"]
 
 [tool.basedpyright]
 # Read EELS inline annotations without requiring separate stub files.
 useLibraryCodeForTypes = true
 reportMissingTypeStubs = false
+
+[tool.setuptools.data-files]
+"share/system-contracts/bytecode" = ["tests/fixtures/bytecode/*.hex"]

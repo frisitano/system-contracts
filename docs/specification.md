@@ -70,10 +70,11 @@ width/type checks establish representation only, never cryptographic validity,
 CL authorization, gas equivalence or protocol activation.
 
 
-## Colocated contract artifacts
+## Contract artifacts and bytecode fixtures
 
-Each deployed contract package holds its Python spec and pinned runtime. The resource loader uses importlib.resources;
-source and installed wheels use the same files, without root-data fallbacks.
+Each contract package holds its Python spec. Pinned runtimes live under
+tests/fixtures/bytecode. The loader reads source fixtures in a checkout and
+identical distribution data files in an installed wheel.
 Small __init__ files avoid importing specs during resource lookup. Shared queue
 mechanics live in `utils/`; fork-specific fee policies remain local.
 EIP/source links appear at the top of spec.py. Drafts are labelled experimental;

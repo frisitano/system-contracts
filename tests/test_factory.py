@@ -1,7 +1,5 @@
 """Compare readable factory logic with pinned EIP-7997 bytecode."""
 
-from importlib.resources import files as runtime_files
-
 import pytest
 from ethereum.forks.prague import vm
 from ethereum.forks.prague.state_tracker import (
@@ -17,7 +15,7 @@ from ethereum.state import EMPTY_CODE_HASH, Account
 from ethereum_types.bytes import Bytes32
 from ethereum_types.numeric import U64, U256, Uint
 
-from system_contracts.bytecode import CONTRACT_PACKAGES
+from system_contracts.bytecode import load_runtime
 from system_contracts.forks.prague.deployment.factory import spec as factory
 
 from .conftest import USER, new_state
@@ -208,11 +206,7 @@ def test_fixture_source_provenance():
     from pathlib import Path
 
     fixture_dir = Path(__file__).parent / "fixtures"
-    fixture = bytes.fromhex(
-        runtime_files(CONTRACT_PACKAGES["factory"])
-        .joinpath("runtime.hex")
-        .read_text()
-    )
+    fixture = load_runtime("factory")
     provenance = json.loads((fixture_dir / "factory-sources.json").read_text())
     assert factory.RUNTIME == fixture
     assert hashlib.sha256(fixture).hexdigest() == provenance["runtime_sha256"]

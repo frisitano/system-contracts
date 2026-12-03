@@ -54,18 +54,19 @@ grouping them does not imply deployment or activation.
 ## Contract packages
 
 Each deployed contract has its own package within its fork/domain, containing
-`spec.py`, `runtime.hex` and a small `__init__.py`. Later fork registries reuse
+`spec.py` and a small `__init__.py`. Later fork registries reuse
 unchanged specs. Docstrings link to originating EIPs or canonical sources.
 Only validator deposit includes `interface.sol`: it has a genuine selector-based
 ABI and event. Raw-calldata contracts are described directly by Python schemas
 and wire-format documentation, without fallback-only Solidity interfaces.
 
-`bytecode.py` loads the eight deployed runtimes with `importlib.resources`,
-identically in a checkout and installed wheel. Constructors are not synthesized.
-Both registration drafts bundle their pinned experimental runtimes; the
-leanXMSS dependency bundles an upstream leaf-zero-only test wrapper. Neither
-is added to the deployed runtime catalogue or fork registry. The older exit
-draft has no supplied runtime. Provenance remains in `tests/fixtures`.
+Pinned runtime bytecode lives in `tests/fixtures/bytecode/*.hex`, separate from
+contract specifications. `bytecode.py` reads these fixtures in a checkout;
+wheels install identical files under `share/system-contracts/bytecode` and use
+distribution metadata to find them. Only the eight deployed references enter
+CODE. Both registration drafts and the leaf-zero XMSS wrapper retain their
+experimental fixtures without deployed registration. No exit bytecode is
+invented. Constructors are not synthesized; provenance stays in tests/fixtures.
 
 ## Run
 
