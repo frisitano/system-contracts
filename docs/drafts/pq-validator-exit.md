@@ -1,65 +1,25 @@
-# Draft: BLS and XMSS voluntary-exit transport
+# Draft: XMSS voluntary-exit transport
 
-`drafts/validators/pq_exit/spec.py` transports both schemes through one EL
-queue. This is a **local draft extension**, not an existing Ethereum interface
-or the exact behavior of
-[Kev's PR14](https://github.com/ethereum/leanxmss-evm-verifier/pull/14) at
-`593b5927a228ccc59fcdff11a4934e50e52e0afc`. That reference supplied the original
-XMSS exit intent and fee rules; the scheme tags, epoch-bearing XMSS v2 digest
-and six-slot queue below are new. No runtime, address, active fork or CL
-request-type allocation is supplied.
+`drafts/validators/pq_exit/spec.py` accepts only XMSS exits. BLS-tagged requests
+are rejected before cryptographic verification or state writes. This is a local
+extension of [PR14](https://github.com/ethereum/leanxmss-evm-verifier/pull/14)
+at `593b5927a228ccc59fcdff11a4934e50e52e0afc`, not an activated interface.
+No runtime, address, fork or CL request-type allocation is supplied.
 
-## Public calldata
+## Public calldata and output
 
-Both requests begin with one unsigned transport byte:
+The request is tag `0x01` (1 byte), earliest-valid epoch (8 LE), validator index
+(8 LE), XMSS public key (32), signature (2404): **2453 bytes** total.
+`XMSSExitRequest` describes the 2452-byte body. Unknown tags, removed tag `0x00`
+and incorrect lengths revert. Empty public input with zero value queries fees.
+There are no ABI selectors, offsets or variable lengths.
 
-| Field | BLS (`0x00`) | XMSS v2 (`0x01`) |
-|---|---|---|
-| Earliest-valid epoch | uint64 LE, 8 bytes | uint64 LE, 8 bytes |
-| Validator index | uint64 LE, 8 bytes | uint64 LE, 8 bytes |
-| Public key | Not included; CL looks up validator BLS key | XMSS key, 32 bytes |
-| Signature | 96 bytes | 2404 bytes, including leaf index |
-| Total including tag | **113 bytes** | **2453 bytes** |
-
-No selector, ABI offsets, padding or caller-supplied length is accepted.
-Unknown tags and wrong exact body lengths revert. Empty public calldata with
-zero value remains a fee query; a tag-only call is not a query.
-
-The epoch is a lower bound on when CL processing may accept the exit, not the
-actual exit epoch. The CL still chooses scheduling/churn. EL admission does not
-compare either scheme's epoch with EL block number/time, and does not hold a
-request until its epoch. CL consumption must specify how early/ineligible or
-invalid requests are handled; that processing is not implemented here.
-
-## Separate input and output types
-
-`XMSSExitRequest` is the 2452-byte input body with the signature;
-`XMSSExitRecord` is the 68-byte output body with relayer metadata and no
-signature. `BLSExitRequest` is the original 112-byte signed message;
-`BLSExitRecord` is the 132-byte output body retaining that signature and adding
-relayer metadata. The one-byte scheme tag frames each body externally.
-Admission explicitly projects input fields into the corresponding output type;
-logs and system drains serialize those output records.
-
-These records are the proposed payload for a future CL/Engine API request
-channel. The EIP-7685 request-type envelope, Engine API integration and CL
-consumer remain unimplemented; these Python types do not register a new API.
-
-## BLS: preserve the existing signed message
-
-After tag 0, the 112-byte body is the original fixed-size SSZ
-`SignedVoluntaryExit`: message `{epoch, validator_index}`, followed by its
-signature. No re-signing, supplied BLS public key, new digest or EL chain-ID
-binding is introduced. The signature and message are stored and forwarded
-byte-for-byte, including malformed cryptographic signatures of the right width.
-
-**The CL must verify BLS**, looking up the validator's registered BLS key and
-applying the existing Capella-domain signing-root rules of
-[EIP-7044](https://eips.ethereum.org/EIPS/eip-7044). That preserves usable
-pre-signed messages where CL scheme/migration policy and eligibility permit
-them. Retaining transport does not require the CL to accept BLS for validators
-that have migrated away from it. The EL does not authenticate BLS cryptography
-or claim that a submitted index belongs to its caller.
+The verified output is tag `0x01`, caller (20), epoch (8 LE), index (8 LE),
+key (32): **69 bytes**. `XMSSExitRecord` describes its 68-byte body. Admission
+projects input into output; logs and system drains omit the verified signature.
+These are proposed CL-facing payloads; no Engine API/EIP-7685 envelope or CL
+consumer is implemented. Epoch is earliest-valid CL epoch, not scheduling time;
+EL does not compare it against block time or hold requests until that epoch.
 
 ## XMSS v2: verify possession of the exit authority in EL
 
@@ -83,7 +43,7 @@ exceptions propagate with rollback. Fees, admission limits and exact width
 checks precede verification. The large signature is not stored or forwarded.
 The CL must match the verified key to the validator's registration and decide
 scheme eligibility, earliest epoch and exit eligibility. The relayer is unsigned
-and grants no authority in either scheme.
+and grants no authority here.
 
 PR14's no-epoch v1 signatures are **not** accepted by this v2 transport. A v2
 signature must be created with a fresh/unused leaf 1 under a suitable key;
@@ -94,45 +54,35 @@ produced and verified by the pinned leanVM Rust signer. They are local fixtures,
 not published upstream PR14 vectors. The original vectors remain for regression
 and explicit legacy rejection tests.
 
-## Shared FIFO and pricing
+## FIFO and pricing
 
-Fee rules remain the older PR14 model: slots 0..4 hold excess, count, head, tail
-and last-admission block; target 2, at most 16 total admissions per block and 16
-records per system drain. The fee decays across elapsed blocks on add/query;
-queries do not mutate it. Overpayment is retained. Ordinary system drains do
-not reset uninhibited admission state; nonempty system input inhibits admission,
-and an empty system call re-enables an inhibited queue and resets its count.
-Both schemes share this count and queue; they have no separate quota.
+Fee headers remain at slots 0..4: excess, count, head, tail, last-admission block.
+The target remains 2, with at most 16 admissions per block and 16 records drained
+per system call. Lazy elapsed-block fee decay, read-only fee queries, retained
+overpayment and inhibition are unchanged. Normal system drains do not reset
+uninhibited fee state. Nonempty system input inhibits; an empty call re-enables
+an inhibited queue and resets its count.
 
-Each record now uses **six slots** at `5 + 6*i`: caller word, scheme word and
-four payload words. Payload is either original BLS signed message 112, or
-XMSS epoch/index/key 48. Unused bytes/words are zero-padded. This layout is not
-compatible with old PR14 three-slot queue state; use fresh draft state, not an
-in-place upgrade of a populated old queue. No deployed-state migration is
-implemented or required by this research module.
+The existing XMSS storage layout remains six slots at `5 + 6*i`: caller, tag,
+then four padded payload words containing epoch/index/key (48 bytes). The last
+two words are zero. Keeping the layout preserves existing XMSS records; records
+with any other stored tag revert the drain atomically. A mixed queue containing
+old BLS records must be cleared or migrated separately before use; no migration
+is implemented. This is not a deployed-state upgrade.
 
-Logs and system output contain the same tagged records:
-
-- BLS: tag1 + caller20 + signed message 112 = **133 bytes**.
-- XMSS: tag1 + caller20 + epoch8 LE + index8 LE + key32 = **69 bytes**.
-
-The system returns their FIFO concatenation, with tag determining exact record
-length. This inner scheme tag is not an allocated EIP-7685 request-type prefix.
-Head/tail reset only when empty and stale record slots remain. EELS owns value
-transfer, journals, static-write errors and rollback.
+System output concatenates fixed 69-byte records in FIFO order. The tag is not
+an allocated EIP-7685 prefix. Head/tail reset only when empty; stale words remain.
+EELS owns value transfer, journals, static-write errors and rollback.
 
 ## Evidence and limits
 
-Tests verify unchanged BLS SSZ bytes and a frozen synthetic pre-signed BLS
-signature before/after transport using py-ecc 8. XMSS v2 fixtures are independently
-signed/verified with pinned leanVM and accepted by our Python verifier; changing
-epoch, index, key, chain or signature is rejected. Mixed-scheme FIFO, shared
-limits/inhibition, exact tags/lengths, fees, packing, relaying and rollback are
-tested. `tests/fixtures/dual_exit_sources.json` records the source/fixture pins.
-
-No matching upstream bytecode exists for this extended transport, so these are
-semantic/state and cryptographic-fixture tests, **not** dual-transport bytecode
-differential execution. Generic leanXMSS tests retain their original bounded
-assurance, including the bundled leaf-zero-only EVM wrapper; that wrapper cannot
-verify these leaf-one exits. No formal proof, security audit, complete gas/OOG
-model, CL integration, legacy-state migration or production activation is claimed.
+Tests cover rejection of removed BLS calls and stored tags, exact widths, XMSS
+v2 epoch/index/key/chain binding, bounded FIFO drains, fees, inhibition and
+rollback. Fresh test-key fixtures remain unchanged; pins are recorded in
+`tests/fixtures/xmss_exit_sources.json`. Original PR14 vectors remain only for
+legacy rejection. No matching v2 runtime exists, so these are semantic/state
+and cryptographic-fixture tests, not v2 bytecode differential execution.
+The leaf-zero EVM wrapper cannot verify these leaf-one exits. No formal proof,
+security audit, full gas/OOG model, CL integration or production activation is
+claimed. Removing this EL transport does not modify CL BLS voluntary exits or
+withdrawal-authority requests under EIP-7002.

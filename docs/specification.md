@@ -59,7 +59,7 @@ explicit big/little byte order; addresses and other byte fields are unchanged.
 
 Request fields and caller-prefixed output fields are separate schemas where
 needed. Builder deposit and withdrawal calldata use big-endian amounts; queue
-output uses little-endian amounts. The dual-exit draft uses little-endian epoch
+output uses little-endian amounts. The XMSS exit draft uses little-endian epoch
 and index fields and treats its fixed-size proof as opaque bytes. ABI and SSZ are distinct
 formats; this helper neither decodes ABI offsets nor computes SSZ roots.
 

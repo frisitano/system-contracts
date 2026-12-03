@@ -11,8 +11,6 @@ from ethereum_types.numeric import U64, U256
 
 from system_contracts.drafts.leanxmss.types import XmssSignature
 from system_contracts.drafts.validators.pq_exit.spec import (
-    BLSExitRecord,
-    BLSExitRequest,
     XMSSExitRecord,
     XMSSExitRequest,
 )
@@ -85,9 +83,7 @@ def test_withdrawal_output_adds_caller_and_changes_only_amount_order() -> None:
         (ConsolidationRequest, 96),
         (ConsolidationRecord, 116),
         (XMSSExitRequest, 2452),
-        (BLSExitRequest, 112),
         (XMSSExitRecord, 68),
-        (BLSExitRecord, 132),
     ],
 )
 def test_exact_lengths(record: type[PackedRecord], size: int) -> None:
@@ -163,13 +159,3 @@ def test_exit_inputs_and_cl_records_have_distinct_fields() -> None:
         ),
         XMSSExitRecord,
     )
-
-    signature = Bytes96(b"s" * 96)
-    bls_input = BLSExitRequest(U64(64), U64(42), signature)
-    bls_output = BLSExitRecord(
-        caller, bls_input.epoch, bls_input.validator_index, bls_input.signature
-    )
-    assert bls_output.encode(byteorder="little") == caller + bls_input.encode(
-        byteorder="little"
-    )
-    assert "signature" in {field.name for field in fields(BLSExitRecord)}

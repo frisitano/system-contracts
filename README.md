@@ -37,8 +37,7 @@ are opt-in,
 separate from deployed coverage. XMSS paths use the tested Python
 [leanXMSS dependency](docs/drafts/leanxmss.md), with explicit overrides.
 Its separate runtime is an upstream test wrapper, not a deployed contract.
-The exit draft additionally transports original BLS signed exits for CL
-verification; XMSS v2 includes a signed earliest-valid epoch. These tags and
+The exit draft accepts only XMSS v2 exits with a signed earliest-valid epoch. These tags and
 queue records are local design extensions, not upstream PR14 behavior.
 
 Unchanged contracts have one definition under their deployment-era fork; later

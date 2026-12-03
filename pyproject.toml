@@ -19,7 +19,6 @@ dev = [
     "pytest>=8,<9",
     "ruff==0.13.2",
     "mypy>=1.15,<2",
-    "py-ecc==8.0.0",
 ]
 
 [tool.setuptools.packages.find]

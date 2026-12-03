@@ -16,7 +16,7 @@ its newly authored material. Upstream material retains its original terms.
 The opt-in PQ exit reference translates the algorithm in the MIT-marked
 `PQValidatorExit.sol` and `RequestQueue.sol` from
 `ethereum/leanxmss-evm-verifier@593b5927a228ccc59fcdff11a4934e50e52e0afc`.
-Its current dual-scheme/epoch-bearing transport is a local extension, not an
+Its current XMSS-only epoch-bearing transport is a local extension, not an
 upstream PR14 implementation or bytecode-equivalence claim.
 Published legacy exit vectors and exact provenance are recorded in
 `tests/fixtures/pq_exit_sources.json`; the fixture-recognition test callback is

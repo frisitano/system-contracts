@@ -720,7 +720,6 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "mypy" },
-    { name = "py-ecc" },
     { name = "pytest" },
     { name = "ruff" },
 ]
@@ -734,7 +733,6 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "mypy", specifier = ">=1.15,<2" },
-    { name = "py-ecc", specifier = "==8.0.0" },
     { name = "pytest", specifier = ">=8,<9" },
     { name = "ruff", specifier = "==0.13.2" },
 ]

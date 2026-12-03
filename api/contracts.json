@@ -250,19 +250,9 @@
     {
       "name": "pq_exit",
       "domain": "validators",
-      "status": "local proposed BLS/XMSS transport extension; not upstream PR14 behavior or activated",
+      "status": "local proposed XMSS-only transport extension; not upstream PR14 behavior or activated",
       "reference_module": "drafts/validators/pq_exit/spec.py",
       "formats": [
-        {
-          "tag": "0x00",
-          "scheme": "BLS",
-          "input_bytes": 113,
-          "record_bytes": 133,
-          "verification": "CL; original SignedVoluntaryExit SSZ preserved",
-          "input_schema": "BLSExitRequest",
-          "output_schema": "BLSExitRecord",
-          "output_body_bytes": 132
-        },
         {
           "tag": "0x01",
           "scheme": "XMSS v2",
@@ -274,7 +264,7 @@
           "output_body_bytes": 68
         }
       ],
-      "epoch": "earliest valid CL epoch; uint64 little-endian for both schemes",
+      "epoch": "earliest valid CL epoch; uint64 little-endian",
       "max_added_per_block": 16,
       "max_dequeued_per_call": 16,
       "queue_slots_per_record": 6,
