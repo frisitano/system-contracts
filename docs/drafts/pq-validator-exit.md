@@ -85,7 +85,7 @@ EELS owns value transfer, journals, static-write errors and rollback.
 
 Tests cover rejection of removed BLS and former tagged calls, exact widths, XMSS
 v1 epoch/index/key/chain binding, bounded FIFO drains, system-call fee updates, lack of a fixed admission cap, inhibition and
-rollback. Fresh test-key fixtures remain unchanged; pins are recorded in
+rollback. The v1 fixtures were generated with fresh keys; pins are recorded in
 `tests/fixtures/xmss_exit_sources.json`. Original PR14 vectors remain only for
 legacy rejection. No matching v1 runtime exists, so these are semantic/state
 and cryptographic-fixture tests, not v1 bytecode differential execution.
