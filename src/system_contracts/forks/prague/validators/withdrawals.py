@@ -11,13 +11,14 @@ amount. The EL contract retains attached value, including overpayment. Its raw
 56-byte wire input has no Solidity function selector.
 """
 
-from typing import NamedTuple
+from dataclasses import dataclass
 
 from ethereum.forks.prague.vm import Evm
 from ethereum.state import Address
-from ethereum_types.bytes import Bytes8, Bytes48
+from ethereum_types.bytes import Bytes48
 from ethereum_types.numeric import U64, U256
 
+from ....packed import PackedRecord
 from ....primitives import SYSTEM_ADDRESS, require, word
 from .queue import dequeue, enqueue, finish_block, get_fee
 
@@ -26,31 +27,32 @@ MAX_REQUESTS_PER_BLOCK = 16
 TARGET_REQUESTS_PER_BLOCK = 2
 
 
-class WithdrawalRequest(NamedTuple):
+@dataclass(frozen=True)
+class WithdrawalRequest(PackedRecord):
     """Validated wire fields; byte widths do not establish CL eligibility."""
 
     public_key: Bytes48
     amount_gwei: U64
 
 
-def decode_request(data: bytes) -> WithdrawalRequest:
-    """Check the packed input length before constructing EELS field types."""
-    require(len(data) == 56, "input must be 56 bytes")
-    return WithdrawalRequest(
-        Bytes48(data[:48]),
-        U64.from_be_bytes(Bytes8(data[48:])),
-    )
+@dataclass(frozen=True)
+class WithdrawalRecord(PackedRecord):
+    """Consensus-facing record adds the authenticated EL caller."""
+
+    source_address: Address
+    public_key: Bytes48
+    amount_gwei: U64
 
 
 def add_withdrawal_request(evm: Evm) -> bytes:
     """Queue a 48-byte validator key and big-endian uint64 amount."""
-    request: WithdrawalRequest = decode_request(evm.message.data)
+    request: WithdrawalRequest = WithdrawalRequest.decode(
+        evm.message.data, byteorder="big"
+    )
     fee_wei: U256 = U256(get_fee(evm))
     paid_wei: U256 = evm.message.value
     require(paid_wei >= fee_wei, "insufficient request fee")
-    payload: bytes = (
-        bytes(request.public_key) + request.amount_gwei.to_be_bytes8()
-    )
+    payload: bytes = request.encode(byteorder="big")
     enqueue(evm, payload, 3)
     return b""
 
@@ -59,7 +61,12 @@ def read_withdrawal_requests(evm: Evm) -> bytes:
     """Drain records, serializing withdrawal amounts little-endian."""
     records: list[bytes] = dequeue(evm, 3, MAX_REQUESTS_PER_BLOCK, 56)
     # Admission/storage use BE amount; consensus request encoding uses LE.
-    output: bytes = b"".join(r[:68] + r[68:76][::-1] for r in records)
+    output: bytes = b"".join(
+        WithdrawalRecord.decode(record, byteorder="big").encode(
+            byteorder="little"
+        )
+        for record in records
+    )
     finish_block(evm, TARGET_REQUESTS_PER_BLOCK)
     return output
 

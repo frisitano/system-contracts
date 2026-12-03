@@ -46,3 +46,25 @@ success/failure; the oracle retains exact revert bytes.
 Tests use independent EELS states and canonical bytecode fixtures with pinned
 source and runtime hashes. These observations support exercised cases, not
 universal equivalence, proof validity or future fork compatibility.
+
+
+## Packed records
+
+`packed.py` provides a small typed codec for flat fixed-width dataclasses.
+Field order is dataclass order. EELS FixedBytes subclasses supply LENGTH;
+U64 and U256 occupy eight and 32 bytes. Decode returns the concrete record
+class through Self, validates the exact total length and constructs typed fields.
+Encode rejects implicit plain-byte/plain-int coercion. Both methods require
+explicit big/little byte order; addresses and other byte fields are unchanged.
+
+Request fields and caller-prefixed output fields are separate schemas where
+needed. Builder deposit and withdrawal calldata use big-endian amounts; queue
+output uses little-endian amounts. The PQ draft preserves its existing big-endian
+index and treats its fixed-size proof as opaque bytes. ABI and SSZ are distinct
+formats; this helper neither decodes ABI offsets nor computes SSZ roots.
+
+Malformed packet lengths raise EELS Revert. Unsupported field types, non-init
+fields and invalid constructed objects are host programming errors. Dataclass
+schemas are trusted source declarations, not untrusted input. Runtime field
+width/type checks establish representation only, never cryptographic validity,
+CL authorization, gas equivalence or protocol activation.

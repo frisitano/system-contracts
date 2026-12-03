@@ -69,7 +69,7 @@ uv run --locked mypy
 `just check` runs the checks. EELS is pinned to
 `8fd0475c91acc1d2ccc5295a5167f6cbc7e9d7ca` in the dependency and lockfile.
 
-Strict mypy covers the source package and shared EELS test helpers. Test
+Strict mypy covers the source package, shared EELS test helpers and the packed-record tests. Test
 observations carry explicit output/log/error/gas types; individual test functions
 are not all included in strict type checking. Deposit ABI decoding/encoding uses
 pinned `eth-abi`, retaining Solidity-specific bounds and permissive padding.
@@ -81,6 +81,14 @@ width constraints do not establish cryptographic validity or CL authorization.
 EVM storage words and arithmetic use `U256` with explicit wrapping operations.
 Host loop counts, byte offsets and gas retain their appropriate `int`/`Uint`
 types; ring indexing and zero-clamped fee decay keep their distinct semantics.
+
+Packed request and output dataclasses inherit `PackedRecord`. Its decode/encode
+methods derive field widths from EELS `FixedBytes` types, `U64` and `U256`;
+byte order is required explicitly. Short or trailing calldata reverts. Incorrect
+schema declarations or incorrectly typed constructed values are programming
+errors. This codec handles flat fixed-width packed records, not ABI or SSZ.
+Validator deposit ABI still uses eth-abi. PQ proof bytes have an explicit
+fixed-size EELS subtype; parsing their cryptographic internals remains separate.
 
 ## Execution and assurance
 

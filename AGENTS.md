@@ -15,6 +15,8 @@ readability and explicit state transitions over performance or abstractions.
 - Use EELS fixed-width request fields and explicit local annotations in handlers.
   Validate lengths before constructors. Use U256 wrapping operations for EVM
   word arithmetic; reserve Uint/int for host indices, byte lengths and gas.
+- Declare fixed packed wire layouts as PackedRecord dataclasses with EELS field
+  types and explicit byte order; keep ABI/SSZ and admission policy separate.
 - Update interface documentation and differential vectors with behavior changes.
 - Never equate passing selected vectors with complete bytecode equivalence.
 - Do not install automatic Git hooks. Do not post reviews or contact maintainers

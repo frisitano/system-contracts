@@ -14,13 +14,14 @@ supplies no native XMSS implementation or allocated/deployed address.
 """
 
 from collections.abc import Callable
-from typing import NamedTuple
+from dataclasses import dataclass
 
 from ethereum.crypto.hash import keccak256
 from ethereum.forks.prague.vm import Evm
-from ethereum_types.bytes import Bytes4, Bytes8, Bytes32
+from ethereum_types.bytes import Bytes4, Bytes32, FixedBytes
 from ethereum_types.numeric import U64, U256
 
+from ...packed import PackedRecord
 from ...primitives import (
     SYSTEM_ADDRESS,
     emit_log,
@@ -51,22 +52,19 @@ FEE_UPDATE_FRACTION = U256(17)
 SOURCE_REVISION = "593b5927a228ccc59fcdff11a4934e50e52e0afc"
 
 
-class PQExitRequest(NamedTuple):
+class XmssSignature(FixedBytes):
+    """Opaque PR14 proof bytes; fixed width does not verify the proof."""
+
+    LENGTH = SIGNATURE_LENGTH
+
+
+@dataclass(frozen=True)
+class PQExitRequest(PackedRecord):
     """Decoded wire identity and proof; CL authorization remains separate."""
 
     validator_index: U64
     public_key: Bytes32
-    signature: bytes
-
-
-def decode_request(data: bytes) -> PQExitRequest:
-    """Check exact proof size before decoding the index/key prefix."""
-    require(len(data) == REQUEST_LENGTH, "request must be 2444 bytes")
-    return PQExitRequest(
-        U64.from_be_bytes(Bytes8(data[:8])),
-        Bytes32(data[8:40]),
-        data[INPUT_LENGTH:],
-    )
+    signature: XmssSignature
 
 
 def exit_message(chain_id: U256, validator_input: bytes) -> Bytes32:
@@ -79,7 +77,7 @@ def check_signature(
     request: bytes, chain_id: U256, verify_xmss: XmssVerifier
 ) -> None:
     """Require an exact-length leaf-1 XMSS exit signature before admission."""
-    decoded: PQExitRequest = decode_request(request)
+    decoded: PQExitRequest = PQExitRequest.decode(request, byteorder="big")
     signature: bytes = decoded.signature
     leaf_index: U256 = U256.from_le_bytes(Bytes4(signature[:4]))
     require(

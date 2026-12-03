@@ -10,11 +10,14 @@ admission. Deployment does not imply active mainnet system-hook routing; this
 module remains an explicitly selected reference.
 """
 
+from dataclasses import dataclass
+
 from ethereum.forks.prague.vm import Evm
 from ethereum.state import Address
 from ethereum_types.bytes import Bytes48
 from ethereum_types.numeric import U256
 
+from ....packed import PackedRecord
 from ....primitives import SYSTEM_ADDRESS, require, word
 from .queue import dequeue, enqueue, finish_block, get_fee
 
@@ -23,21 +26,42 @@ MAX_REQUESTS_PER_BLOCK = 16
 TARGET_REQUESTS_PER_BLOCK = 2
 
 
+@dataclass(frozen=True)
+class BuilderExitRequest(PackedRecord):
+    """Raw public request contains only the builder key."""
+
+    public_key: Bytes48
+
+
+@dataclass(frozen=True)
+class BuilderExitRecord(PackedRecord):
+    """Consensus output includes the submitting EL address."""
+
+    source_address: Address
+    public_key: Bytes48
+
+
 def dispatch(evm: Evm) -> bytes:
     """Record the caller and public key, leaving authorization to the CL."""
     if evm.message.caller == SYSTEM_ADDRESS:
         records: list[bytes] = dequeue(evm, 3, 16, 48, caller=True)
         finish_block(evm, TARGET_REQUESTS_PER_BLOCK)
-        return b"".join(records)
+        return b"".join(
+            BuilderExitRecord.decode(record, byteorder="big").encode(
+                byteorder="little"
+            )
+            for record in records
+        )
     fee_wei: U256 = U256(get_fee(evm, TARGET_REQUESTS_PER_BLOCK))
     if not evm.message.data:
         require(evm.message.value == 0, "fee query cannot receive value")
         return word(fee_wei)
-    require(len(evm.message.data) == 48, "input must be 48 bytes")
-    public_key: Bytes48 = Bytes48(evm.message.data)
+    request: BuilderExitRequest = BuilderExitRequest.decode(
+        evm.message.data, byteorder="big"
+    )
     paid_wei: U256 = evm.message.value
     require(paid_wei >= fee_wei, "insufficient request fee")
-    enqueue(evm, public_key, 3, caller=True)
+    enqueue(evm, request.encode(byteorder="big"), 3, caller=True)
     return b""
 
 
