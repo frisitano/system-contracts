@@ -13,7 +13,7 @@ already exist in the supplied account storage.
 """
 
 from hashlib import sha256
-from typing import cast
+from typing import NamedTuple, cast
 
 from eth_abi.abi import decode, encode
 from eth_abi.exceptions import DecodingError
@@ -22,7 +22,8 @@ from ethereum.forks.prague.blocks import Log
 from ethereum.forks.prague.vm import Evm
 from ethereum.forks.prague.vm.exceptions import Revert
 from ethereum.state import Address
-from ethereum_types.bytes import Bytes32
+from ethereum_types.bytes import Bytes4, Bytes8, Bytes32, Bytes48, Bytes96
+from ethereum_types.numeric import U64, U256
 
 from ....primitives import (
     read_storage,
@@ -48,9 +49,18 @@ DEPOSIT_INTERFACE = bytes.fromhex("85640907")
 EVENT_TOPIC = keccak256(b"DepositEvent(bytes,bytes,bytes,bytes,bytes)")
 
 
-def hash_pair(data: bytes) -> bytes:
+class DepositArguments(NamedTuple):
+    """Length-checked ABI fields; signature validity is separate."""
+
+    public_key: Bytes48
+    withdrawal_credentials: Bytes32
+    signature: Bytes96
+    deposit_data_root: Bytes32
+
+
+def hash_pair(data: bytes) -> Bytes32:
     """Use the same hashlib SHA-256 primitive as the EELS precompile."""
-    return sha256(data).digest()
+    return Bytes32(sha256(data).digest())
 
 
 def encode_bytes(values: tuple[bytes, ...]) -> bytes:
@@ -58,7 +68,7 @@ def encode_bytes(values: tuple[bytes, ...]) -> bytes:
     return encode(("bytes",) * len(values), values)
 
 
-def decode_deposit(data: bytes) -> tuple[bytes, bytes, bytes, bytes]:
+def decode_deposit(data: bytes) -> DepositArguments:
     """Decode the selector-free deposit ABI without strict byte padding.
 
     Solidity 0.6.11 accepts unaligned/overlapping tails and does not require
@@ -72,10 +82,10 @@ def decode_deposit(data: bytes) -> tuple[bytes, bytes, bytes, bytes]:
     # its explicit bounds before the generic decoder reads any dynamic field.
     require(len(data) >= 128, "ABI head truncated")
     for index in range(3):
-        offset = int.from_bytes(data[index * 32 : (index + 1) * 32])
+        offset: int = int.from_bytes(data[index * 32 : (index + 1) * 32])
         require(offset <= 2**64 - 1, "ABI offset too large")
         require(offset + 32 <= len(data), "ABI length word missing")
-        size = int.from_bytes(data[offset : offset + 32])
+        size: int = int.from_bytes(data[offset : offset + 32])
         require(size <= 2**64 - 1, "ABI length too large")
         require(offset + 32 + size <= len(data), "ABI bytes truncated")
     try:
@@ -84,7 +94,18 @@ def decode_deposit(data: bytes) -> tuple[bytes, bytes, bytes, bytes]:
         )
     except DecodingError as error:
         raise Revert("invalid deposit ABI") from error
-    return cast(tuple[bytes, bytes, bytes, bytes], values)
+    public_key, credentials, signature, root = cast(
+        tuple[bytes, bytes, bytes, bytes], values
+    )
+    require(len(public_key) == 48, "invalid pubkey length")
+    require(len(credentials) == 32, "invalid withdrawal credentials length")
+    require(len(signature) == 96, "invalid signature length")
+    return DepositArguments(
+        Bytes48(public_key),
+        Bytes32(credentials),
+        Bytes96(signature),
+        Bytes32(root),
+    )
 
 
 def get_deposit_root(evm: Evm) -> bytes:
@@ -94,9 +115,9 @@ def get_deposit_root(evm: Evm) -> bytes:
     zero hashes represent empty peers; little-endian count distinguishes
     lists with identical padded tree content but different lengths.
     """
-    node = bytes(32)
-    count = read_storage(evm, COUNT_SLOT)
-    size = count
+    node: Bytes32 = Bytes32(bytes(32))
+    count: int = read_storage(evm, COUNT_SLOT)
+    size: int = count
     for height in range(TREE_DEPTH):
         if size & 1:
             node = hash_pair(word(read_storage(evm, height)) + node)
@@ -110,19 +131,22 @@ def get_deposit_root(evm: Evm) -> bytes:
 
 def deposit(evm: Evm) -> bytes:
     """Validate DepositData, emit its event and update the Merkle frontier."""
-    data = evm.message.data[4:]
-    pubkey, credentials, signature, supplied_root = decode_deposit(data)
-    require(len(pubkey) == 48, "invalid pubkey length")
-    require(len(credentials) == 32, "invalid withdrawal credentials length")
-    require(len(signature) == 96, "invalid signature length")
-    value = int(evm.message.value)
+    data: bytes = evm.message.data[4:]
+    request: DepositArguments = decode_deposit(data)
+    pubkey: Bytes48 = request.public_key
+    credentials: Bytes32 = request.withdrawal_credentials
+    signature: Bytes96 = request.signature
+    supplied_root: Bytes32 = request.deposit_data_root
+    value_wei: U256 = evm.message.value
+    value: int = int(value_wei)
     require(value >= 10**18, "deposit value too low")
     require(value % GWEI == 0, "deposit value not multiple of gwei")
-    amount = value // GWEI
+    amount: int = value // GWEI
     require(amount < 2**64, "deposit value too high")
-    count = read_storage(evm, COUNT_SLOT)
-    amount_bytes = amount.to_bytes(8, "little")
-    index_bytes = (count % 2**64).to_bytes(8, "little")
+    count: int = read_storage(evm, COUNT_SLOT)
+    amount_gwei: U64 = U64(amount)
+    amount_bytes: Bytes8 = amount_gwei.to_le_bytes8()
+    index_bytes: Bytes8 = U64(count % 2**64).to_le_bytes8()
     require_writable(evm)
     evm.logs += (
         Log(
@@ -133,13 +157,13 @@ def deposit(evm: Evm) -> bytes:
             ),
         ),
     )
-    pubkey_root = hash_pair(pubkey + bytes(16))
-    signature_root = hash_pair(
+    pubkey_root: Bytes32 = hash_pair(pubkey + bytes(16))
+    signature_root: Bytes32 = hash_pair(
         hash_pair(signature[:64]) + hash_pair(signature[64:] + bytes(32))
     )
     # Recompute SSZ DepositData root; this commits to signature bytes but
     # does not establish that the signature is cryptographically valid.
-    node = hash_pair(
+    node: Bytes32 = hash_pair(
         hash_pair(pubkey_root + credentials)
         + hash_pair(amount_bytes + bytes(24) + signature_root)
     )
@@ -159,19 +183,20 @@ def deposit(evm: Evm) -> bytes:
 
 def dispatch(evm: Evm) -> bytes:
     """Dispatch deployed selectors, enforcing the nonpayable view ABI."""
-    selector = evm.message.data[:4]
-    require(len(selector) == 4, "missing selector")
+    raw_selector: bytes = evm.message.data[:4]
+    require(len(raw_selector) == 4, "missing selector")
+    selector: Bytes4 = Bytes4(raw_selector)
     if selector == DEPOSIT:
         return deposit(evm)
     require(evm.message.value == 0, "nonpayable function")
     if selector == GET_ROOT:
         return get_deposit_root(evm)
     if selector == GET_COUNT:
-        count = read_storage(evm, COUNT_SLOT) % 2**64
-        return encode_bytes((count.to_bytes(8, "little"),))
+        count: U64 = U64(read_storage(evm, COUNT_SLOT) % 2**64)
+        return encode_bytes((count.to_le_bytes8(),))
     if selector == SUPPORTS_INTERFACE:
         require(len(evm.message.data) >= 36, "ABI bytes4 truncated")
-        interface = evm.message.data[4:8]
+        interface: Bytes4 = Bytes4(evm.message.data[4:8])
         return word(int(interface in (SUPPORTS_INTERFACE, DEPOSIT_INTERFACE)))
     require(False, "unknown selector")
     return b""

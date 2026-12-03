@@ -12,6 +12,8 @@ module remains an explicitly selected reference.
 
 from ethereum.forks.prague.vm import Evm
 from ethereum.state import Address
+from ethereum_types.bytes import Bytes48
+from ethereum_types.numeric import U256
 
 from ....primitives import SYSTEM_ADDRESS, require, word
 from .queue import dequeue, enqueue, finish_block, get_fee
@@ -24,16 +26,18 @@ TARGET_REQUESTS_PER_BLOCK = 2
 def dispatch(evm: Evm) -> bytes:
     """Record the caller and public key, leaving authorization to the CL."""
     if evm.message.caller == SYSTEM_ADDRESS:
-        records = dequeue(evm, 3, 16, 48, caller=True)
+        records: list[bytes] = dequeue(evm, 3, 16, 48, caller=True)
         finish_block(evm, TARGET_REQUESTS_PER_BLOCK)
         return b"".join(records)
-    fee = get_fee(evm, TARGET_REQUESTS_PER_BLOCK)
+    fee_wei: U256 = U256(get_fee(evm, TARGET_REQUESTS_PER_BLOCK))
     if not evm.message.data:
         require(evm.message.value == 0, "fee query cannot receive value")
-        return word(fee)
+        return word(int(fee_wei))
     require(len(evm.message.data) == 48, "input must be 48 bytes")
-    require(int(evm.message.value) >= fee, "insufficient request fee")
-    enqueue(evm, evm.message.data, 3, caller=True)
+    public_key: Bytes48 = Bytes48(evm.message.data)
+    paid_wei: U256 = evm.message.value
+    require(paid_wei >= fee_wei, "insufficient request fee")
+    enqueue(evm, public_key, 3, caller=True)
     return b""
 
 

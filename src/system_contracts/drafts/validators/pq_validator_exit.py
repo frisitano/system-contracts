@@ -14,10 +14,12 @@ supplies no native XMSS implementation or allocated/deployed address.
 """
 
 from collections.abc import Callable
+from typing import NamedTuple
 
 from ethereum.crypto.hash import keccak256
 from ethereum.forks.prague.vm import Evm
-from ethereum_types.numeric import U256
+from ethereum_types.bytes import Bytes4, Bytes8, Bytes32
+from ethereum_types.numeric import U64, U256, Uint
 
 from ...primitives import (
     SYSTEM_ADDRESS,
@@ -48,10 +50,28 @@ FEE_UPDATE_FRACTION = 17
 SOURCE_REVISION = "593b5927a228ccc59fcdff11a4934e50e52e0afc"
 
 
-def exit_message(chain_id: U256, validator_input: bytes) -> bytes:
+class PQExitRequest(NamedTuple):
+    """Decoded wire identity and proof; CL authorization remains separate."""
+
+    validator_index: U64
+    public_key: Bytes32
+    signature: bytes
+
+
+def decode_request(data: bytes) -> PQExitRequest:
+    """Check exact proof size before decoding the index/key prefix."""
+    require(len(data) == REQUEST_LENGTH, "request must be 2444 bytes")
+    return PQExitRequest(
+        U64.from_be_bytes(Bytes8(data[:8])),
+        Bytes32(data[8:40]),
+        data[INPUT_LENGTH:],
+    )
+
+
+def exit_message(chain_id: U256, validator_input: bytes) -> Bytes32:
     """Hash the domain, chain word, big-endian index and XMSS public key."""
     require(len(validator_input) == INPUT_LENGTH, "input must be 40 bytes")
-    return bytes(
+    return Bytes32(
         keccak256(EXIT_DOMAIN + word(int(chain_id)) + validator_input)
     )
 
@@ -60,29 +80,31 @@ def check_signature(
     request: bytes, chain_id: U256, verify_xmss: XmssVerifier
 ) -> None:
     """Require an exact-length leaf-1 XMSS exit signature before admission."""
-    require(len(request) == REQUEST_LENGTH, "request must be 2444 bytes")
-    signature = request[INPUT_LENGTH:]
+    decoded: PQExitRequest = decode_request(request)
+    signature: bytes = decoded.signature
+    leaf_index: Uint = Uint.from_le_bytes(Bytes4(signature[:4]))
     require(
-        int.from_bytes(signature[:4], "little") == EXIT_LEAF_INDEX,
+        leaf_index == Uint(EXIT_LEAF_INDEX),
         "exit signature must use leaf 1",
     )
-    public_key = request[8:40]
-    message = exit_message(chain_id, request[:INPUT_LENGTH])
+    public_key: Bytes32 = decoded.public_key
+    payload: bytes = decoded.validator_index.to_be_bytes8() + bytes(public_key)
+    message: Bytes32 = exit_message(chain_id, payload)
     require(verify_xmss(public_key, message, signature), "invalid XMSS exit")
 
 
 def fee_state(evm: Evm) -> tuple[int, int]:
     """Read admission fee state, decaying excess across elapsed blocks."""
-    excess = read_storage(evm, EXCESS_SLOT)
+    excess: int = read_storage(evm, EXCESS_SLOT)
     require(excess != EXCESS_INHIBITOR, "queue inhibited")
-    count = read_storage(evm, COUNT_SLOT)
-    last_block = read_storage(evm, LAST_BLOCK_SLOT)
+    count: int = read_storage(evm, COUNT_SLOT)
+    last_block: int = read_storage(evm, LAST_BLOCK_SLOT)
     if int(evm.message.block_env.number) != last_block:
-        elapsed = (
+        elapsed: int = (
             int(evm.message.block_env.number) - last_block
         ) % WORD_MODULUS
-        decay = (TARGET_REQUESTS_PER_BLOCK * elapsed) % WORD_MODULUS
-        total = (excess + count) % WORD_MODULUS
+        decay: int = (TARGET_REQUESTS_PER_BLOCK * elapsed) % WORD_MODULUS
+        total: int = (excess + count) % WORD_MODULUS
         excess = max(0, total - decay)
         count = 0
     return excess, count
@@ -90,16 +112,18 @@ def fee_state(evm: Evm) -> tuple[int, int]:
 
 def request_fee(excess: int, count: int) -> int:
     """Compute the source contract's word-arithmetic exponential fee."""
-    exponent = excess
+    exponent: int = excess
     if count > TARGET_REQUESTS_PER_BLOCK:
         exponent = (
             exponent + count - TARGET_REQUESTS_PER_BLOCK
         ) % WORD_MODULUS
-    accumulator, output, index = FEE_UPDATE_FRACTION, 0, 1
+    accumulator: int = FEE_UPDATE_FRACTION
+    output: int = 0
+    index: int = 1
     while accumulator:
         output = (output + accumulator) % WORD_MODULUS
-        product = (accumulator * exponent) % WORD_MODULUS
-        denominator = (FEE_UPDATE_FRACTION * index) % WORD_MODULUS
+        product: int = (accumulator * exponent) % WORD_MODULUS
+        denominator: int = (FEE_UPDATE_FRACTION * index) % WORD_MODULUS
         accumulator = product // denominator if denominator else 0
         index = (index + 1) % WORD_MODULUS
     return output // FEE_UPDATE_FRACTION
@@ -116,9 +140,9 @@ def add_exit_request(
     require(int(evm.message.value) >= request_fee(excess, count), "fee")
     require(count < MAX_REQUESTS_ADDED_PER_BLOCK, "block limit")
     check_signature(evm.message.data, chain_id, verify_xmss)
-    payload = evm.message.data[:INPUT_LENGTH]
-    tail = read_storage(evm, TAIL_SLOT)
-    slot = QUEUE_OFFSET + tail * SLOTS_PER_REQUEST
+    payload: bytes = evm.message.data[:INPUT_LENGTH]
+    tail: int = read_storage(evm, TAIL_SLOT)
+    slot: int = QUEUE_OFFSET + tail * SLOTS_PER_REQUEST
     write_storage(evm, EXCESS_SLOT, excess)
     write_storage(evm, COUNT_SLOT, count + 1)
     write_storage(evm, LAST_BLOCK_SLOT, int(evm.message.block_env.number))
@@ -135,16 +159,16 @@ def add_exit_request(
 def process_system_call(evm: Evm) -> bytes:
     """Drain FIFO records, then set or clear admission inhibition."""
     head, tail = read_storage(evm, HEAD_SLOT), read_storage(evm, TAIL_SLOT)
-    count = min((tail - head) % WORD_MODULUS, MAX_REQUESTS_PER_BLOCK)
-    records = []
+    count: int = min((tail - head) % WORD_MODULUS, MAX_REQUESTS_PER_BLOCK)
+    records: list[bytes] = []
     for index in range(count):
-        slot = QUEUE_OFFSET + (head + index) * SLOTS_PER_REQUEST
+        slot: int = QUEUE_OFFSET + (head + index) * SLOTS_PER_REQUEST
         records.append(
             word(read_storage(evm, slot))[-20:]
             + word(read_storage(evm, slot + 1))
             + word(read_storage(evm, slot + 2))[:8]
         )
-    next_head = (head + count) % WORD_MODULUS
+    next_head: int = (head + count) % WORD_MODULUS
     if next_head == tail:
         write_storage(evm, HEAD_SLOT, 0)
         write_storage(evm, TAIL_SLOT, 0)

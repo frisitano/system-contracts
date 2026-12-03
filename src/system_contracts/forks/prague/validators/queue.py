@@ -11,6 +11,9 @@ All-ones excess inhibits public admission until privileged processing clears
 it.
 Unlike the later builder queues, the public fee here depends only on excess,
 not on the count accumulated so far in the same block.
+Integer intermediates remain Python int with explicit modulo-2**256 steps;
+changing them to checked U256 operators would alter overflow behavior. Wire
+records use EELS fixed-width field types in the consuming contract modules.
 """
 
 from ethereum.forks.prague.vm import Evm
@@ -35,13 +38,13 @@ FEE_UPDATE_FRACTION = 17
 
 def fake_exponential(numerator: int) -> int:
     """Compute the contract fee with the bytecode's word arithmetic."""
-    accumulator = FEE_UPDATE_FRACTION
-    output = 0
-    index = 1
+    accumulator: int = FEE_UPDATE_FRACTION
+    output: int = 0
+    index: int = 1
     while accumulator:
         output = (output + accumulator) % WORD_MODULUS
-        denominator = (FEE_UPDATE_FRACTION * index) % WORD_MODULUS
-        product = (accumulator * numerator) % WORD_MODULUS
+        denominator: int = (FEE_UPDATE_FRACTION * index) % WORD_MODULUS
+        product: int = (accumulator * numerator) % WORD_MODULUS
         accumulator = product // denominator if denominator else 0
         index = (index + 1) % WORD_MODULUS
     return output // FEE_UPDATE_FRACTION
@@ -49,19 +52,19 @@ def fake_exponential(numerator: int) -> int:
 
 def get_fee(evm: Evm) -> int:
     """Return the current fee or reject an inhibited request queue."""
-    excess = read_storage(evm, EXCESS_SLOT)
+    excess: int = read_storage(evm, EXCESS_SLOT)
     require(excess != INHIBITOR, "queue inhibited")
     return fake_exponential(excess)
 
 
 def enqueue(evm: Evm, payload: bytes, slots_per_request: int) -> None:
     """Append the caller and raw payload to consecutive storage slots."""
-    tail = read_storage(evm, TAIL_SLOT)
-    slot = QUEUE_OFFSET + tail * slots_per_request
+    tail: int = read_storage(evm, TAIL_SLOT)
+    slot: int = QUEUE_OFFSET + tail * slots_per_request
     write_storage(evm, COUNT_SLOT, read_storage(evm, COUNT_SLOT) + 1)
     write_storage(evm, slot, int.from_bytes(evm.message.caller, "big"))
     for offset in range(slots_per_request - 1):
-        chunk = payload[offset * 32 : (offset + 1) * 32]
+        chunk: bytes = payload[offset * 32 : (offset + 1) * 32]
         write_storage(
             evm, slot + 1 + offset, int.from_bytes(chunk.ljust(32, b"\0"))
         )
@@ -73,20 +76,20 @@ def dequeue(
     evm: Evm, slots_per_request: int, maximum: int, payload_size: int
 ) -> list[bytes]:
     """Drain a bounded FIFO batch, preserving stale slots as bytecode does."""
-    head = read_storage(evm, HEAD_SLOT)
-    tail = read_storage(evm, TAIL_SLOT)
-    count = min((tail - head) % WORD_MODULUS, maximum)
-    records = []
+    head: int = read_storage(evm, HEAD_SLOT)
+    tail: int = read_storage(evm, TAIL_SLOT)
+    count: int = min((tail - head) % WORD_MODULUS, maximum)
+    records: list[bytes] = []
     for index in range(count):
-        slot = QUEUE_OFFSET + (head + index) * slots_per_request
-        caller = word(read_storage(evm, slot))[-20:]
-        payload = b"".join(
+        slot: int = QUEUE_OFFSET + (head + index) * slots_per_request
+        caller: bytes = word(read_storage(evm, slot))[-20:]
+        payload: bytes = b"".join(
             word(read_storage(evm, slot + offset))
             for offset in range(1, slots_per_request)
         )[:payload_size]
         records.append(caller + payload)
     # Reset indices only when fully drained; stale record words remain stored.
-    new_head = (head + count) % WORD_MODULUS
+    new_head: int = (head + count) % WORD_MODULUS
     if new_head == tail:
         write_storage(evm, HEAD_SLOT, 0)
         write_storage(evm, TAIL_SLOT, 0)
@@ -97,10 +100,10 @@ def dequeue(
 
 def finish_block(evm: Evm, target: int) -> None:
     """Update excess and reset count after the system drain."""
-    excess = read_storage(evm, EXCESS_SLOT)
+    excess: int = read_storage(evm, EXCESS_SLOT)
     # The deployment inhibitor is a sentinel, not a huge fee to exponentiate.
     if excess == INHIBITOR:
         excess = 0
-    total = (excess + read_storage(evm, COUNT_SLOT)) % WORD_MODULUS
+    total: int = (excess + read_storage(evm, COUNT_SLOT)) % WORD_MODULUS
     write_storage(evm, EXCESS_SLOT, max(0, total - target))
     write_storage(evm, COUNT_SLOT, 0)

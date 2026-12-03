@@ -74,6 +74,13 @@ observations carry explicit output/log/error/gas types; individual test function
 are not all included in strict type checking. Deposit ABI decoding/encoding uses
 pinned `eth-abi`, retaining Solidity-specific bounds and permissive padding.
 
+Request decoders validate byte lengths before constructing EELS fixed-size
+fields (`Bytes32`, `Bytes48`, `Bytes96`, `U64`). Handlers annotate amounts in
+gwei, payments in wei, keys, hashes, outputs and collections explicitly. These
+width constraints do not establish cryptographic validity or CL authorization.
+Queue/index intermediates retain explicit `int` annotations and modulo-word
+operations to preserve wrapping behavior rather than introduce checked overflow.
+
 ## Execution and assurance
 
 Each `execute(evm: Evm) -> None` sets `evm.output`. Named operations expose

@@ -12,6 +12,8 @@ readability and explicit state transitions over performance or abstractions.
   deployment. Keep queue helpers beside their consumers and drafts distinct.
 - Use the pinned execution-specs types and state implementation, not parallel
   account/storage models. Keep the semantic/gas boundary explicit.
+- Use EELS fixed-width request fields and explicit local annotations in handlers.
+  Validate lengths before constructors; preserve intentional wrapping arithmetic.
 - Update interface documentation and differential vectors with behavior changes.
 - Never equate passing selected vectors with complete bytecode equivalence.
 - Do not install automatic Git hooks. Do not post reviews or contact maintainers

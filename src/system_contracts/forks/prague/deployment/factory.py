@@ -14,6 +14,7 @@ this exact runtime/fork pairing, not universal proof or historical VM coverage.
 from ethereum.forks.prague.vm import Evm
 from ethereum.forks.prague.vm.exceptions import Revert
 from ethereum.forks.prague.vm.gas import (
+    ExtendMemory,
     calculate_gas_extend_memory,
     charge_gas,
 )
@@ -36,12 +37,14 @@ def execute(evm: Evm) -> None:
     """
     if evm.stack or evm.memory:
         raise ValueError("factory executor requires a fresh EELS frame")
-    data = evm.message.data
+    data: bytes = evm.message.data
     # The deployed ADD wraps for short calldata, producing a huge copy size.
-    size = U256((len(data) - 32) % (2**256))
-    salt = U256.from_be_bytes(data[:32].ljust(32, b"\x00"))
-    expansion = calculate_gas_extend_memory(evm.memory, [(U256(0), size)])
-    words = (Uint(size) + Uint(31)) // Uint(32)
+    size: U256 = U256((len(data) - 32) % (2**256))
+    salt: U256 = U256.from_be_bytes(data[:32].ljust(32, b"\x00"))
+    expansion: ExtendMemory = calculate_gas_extend_memory(
+        evm.memory, [(U256(0), size)]
+    )
+    words: Uint = (Uint(size) + Uint(31)) // Uint(32)
     # Prefix through CALLVALUE: 37 fixed gas, plus CALLDATACOPY word/memory.
     charge_gas(evm, Uint(37) + Uint(3) * words + expansion.cost)
     evm.memory += b"\x00" * expansion.expand_by
@@ -50,7 +53,7 @@ def execute(evm: Evm) -> None:
     # Salt, size, offset and value are popped in reverse order by CREATE2.
     evm.stack.extend([salt, size, U256(0), evm.message.value])
     create2(evm)
-    address = evm.stack.pop()
+    address: U256 = evm.stack.pop()
     # DUP1, ISZERO, ISZERO, PUSH1, JUMPI (both outcomes).
     charge_gas(evm, Uint(22))
     if not address:

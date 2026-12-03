@@ -12,6 +12,8 @@ assertion that Cancun executes with Prague's complete opcode rules.
 
 from ethereum.forks.prague.vm import Evm
 from ethereum.state import Address
+from ethereum_types.bytes import Bytes32
+from ethereum_types.numeric import U256
 
 from ....primitives import (
     SYSTEM_ADDRESS,
@@ -29,18 +31,24 @@ HISTORY_BUFFER_LENGTH = 8191
 def get_beacon_root(evm: Evm) -> bytes:
     """Return the root for an exactly matching nonzero timestamp."""
     require(len(evm.message.data) == 32, "input must be 32 bytes")
-    timestamp = calldata_word(evm.message.data)
-    require(timestamp != 0, "zero timestamp")
-    index = timestamp % HISTORY_BUFFER_LENGTH
+    timestamp: U256 = U256(calldata_word(evm.message.data))
+    require(timestamp != U256(0), "zero timestamp")
+    index: int = int(timestamp) % HISTORY_BUFFER_LENGTH
     # Reject a collision after the finite ring wraps, not just a missing root.
-    require(read_storage(evm, index) == timestamp, "timestamp not retained")
-    return word(read_storage(evm, index + HISTORY_BUFFER_LENGTH))
+    require(
+        read_storage(evm, index) == int(timestamp), "timestamp not retained"
+    )
+    root: Bytes32 = Bytes32(
+        word(read_storage(evm, index + HISTORY_BUFFER_LENGTH))
+    )
+    return root
 
 
 def set_beacon_root(evm: Evm) -> bytes:
     """Write the parent root, using the current block timestamp."""
-    index = int(evm.message.block_env.time) % HISTORY_BUFFER_LENGTH
-    write_storage(evm, index, int(evm.message.block_env.time))
+    timestamp: U256 = evm.message.block_env.time
+    index: int = int(timestamp) % HISTORY_BUFFER_LENGTH
+    write_storage(evm, index, int(timestamp))
     write_storage(
         evm, index + HISTORY_BUFFER_LENGTH, calldata_word(evm.message.data)
     )
