@@ -10,17 +10,20 @@ churn. Legacy PR14 signatures cannot be upgraded by reusing their one-time
 leaf. Callers merely relay requests. No deployed address/runtime is supplied.
 """
 
+from dataclasses import dataclass
+
 from ethereum.crypto.hash import keccak256
 from ethereum.forks.prague.vm import Evm
+from ethereum.state import Address
 from ethereum_types.bytes import Bytes4, Bytes32
-from ethereum_types.numeric import U256
+from ethereum_types.numeric import U64, U256
 
+from ....packed import PackedRecord
 from ....primitives import SYSTEM_ADDRESS, require, word
 from ....utils.fees import finish_block, get_fee
 from ....utils.queue import dequeue, enqueue
 from ...leanxmss.spec import verify as verify_xmss_default
-from ...leanxmss.types import SIGNATURE_LENGTH, XmssVerifier
-from .types import XMSSExitRequest, XMSSExitRequestInput
+from ...leanxmss.types import SIGNATURE_LENGTH, XmssSignature, XmssVerifier
 
 EXIT_DOMAIN = bytes(keccak256(b"leanXMSS voluntary exit v1"))
 EXIT_LEAF_INDEX = 1
@@ -30,6 +33,76 @@ REQUEST_LENGTH = INPUT_LENGTH + SIGNATURE_LENGTH
 SLOTS_PER_REQUEST = U256(3)
 TARGET_REQUESTS_PER_BLOCK = 2
 MAX_REQUESTS_PER_BLOCK = 16
+
+
+@dataclass(frozen=True)
+class XMSSExitRequestInput(PackedRecord):
+    """XMSS v1 body with signed earliest epoch; CL checks authority."""
+
+    epoch: U64
+    validator_index: U64
+    public_key: Bytes32
+    signature: XmssSignature
+
+
+@dataclass(frozen=True)
+class XMSSExitRequest(PackedRecord):
+    """CL-facing verified XMSS identity, without its large signature."""
+
+    source_address: Address
+    epoch: U64
+    validator_index: U64
+    public_key: Bytes32
+
+
+def execute(evm: Evm, verify_xmss: XmssVerifier = verify_xmss_default) -> None:
+    """Dispatch system drain, fee query or exit admission."""
+    # System processing bypasses public admission and proof verification.
+    if evm.message.caller == SYSTEM_ADDRESS:
+        evm.output = process_system_call(evm)
+        return
+
+    # Empty public input queries pricing without changing queue state.
+    if not evm.message.data:
+        fee: U256 = get_fee(evm, TARGET_REQUESTS_PER_BLOCK)
+        require(evm.message.value == 0, "fee query cannot receive value")
+        evm.output = word(fee)
+        return
+
+    # Only the nonempty public path can admit a signed request.
+    evm.output = add_exit_request(
+        evm, U256(evm.message.block_env.chain_id), verify_xmss
+    )
+
+
+def add_exit_request(
+    evm: Evm, chain_id: U256, verify_xmss: XmssVerifier
+) -> bytes:
+    """Queue an EL-verified XMSS exit identity."""
+    fee: U256 = get_fee(evm, TARGET_REQUESTS_PER_BLOCK)
+    require(evm.message.value >= fee, "fee")
+
+    xmss_input = check_signature(evm.message.data, chain_id, verify_xmss)
+    record = XMSSExitRequest(
+        evm.message.caller,
+        xmss_input.epoch,
+        xmss_input.validator_index,
+        xmss_input.public_key,
+    )
+
+    # Every queued record is an XMSS exit identity, without its signature.
+    payload: bytes = record.encode(byteorder="little")[20:]
+    enqueue(evm, payload, int(SLOTS_PER_REQUEST))
+    return b""
+
+
+def process_system_call(evm: Evm) -> bytes:
+    """Drain fixed XMSS records and update the common per-block fee state."""
+    records: list[bytes] = dequeue(
+        evm, int(SLOTS_PER_REQUEST), MAX_REQUESTS_PER_BLOCK, INPUT_LENGTH
+    )
+    finish_block(evm, TARGET_REQUESTS_PER_BLOCK)
+    return b"".join(records)
 
 
 def exit_message(chain_id: U256, validator_input: bytes) -> Bytes32:
@@ -64,53 +137,3 @@ def check_signature(
     message: Bytes32 = exit_message(chain_id, payload)
     require(verify_xmss(public_key, message, signature), "invalid XMSS exit")
     return decoded
-
-
-def add_exit_request(
-    evm: Evm, chain_id: U256, verify_xmss: XmssVerifier
-) -> bytes:
-    """Queue an EL-verified XMSS exit identity."""
-    fee: U256 = get_fee(evm, TARGET_REQUESTS_PER_BLOCK)
-    require(evm.message.value >= fee, "fee")
-
-    xmss_input = check_signature(evm.message.data, chain_id, verify_xmss)
-    record = XMSSExitRequest(
-        evm.message.caller,
-        xmss_input.epoch,
-        xmss_input.validator_index,
-        xmss_input.public_key,
-    )
-
-    # Every queued record is an XMSS exit identity, without its signature.
-    payload: bytes = record.encode(byteorder="little")[20:]
-    enqueue(evm, payload, int(SLOTS_PER_REQUEST))
-    return b""
-
-
-def process_system_call(evm: Evm) -> bytes:
-    """Drain fixed XMSS records and update the common per-block fee state."""
-    records: list[bytes] = dequeue(
-        evm, int(SLOTS_PER_REQUEST), MAX_REQUESTS_PER_BLOCK, INPUT_LENGTH
-    )
-    finish_block(evm, TARGET_REQUESTS_PER_BLOCK)
-    return b"".join(records)
-
-
-def execute(evm: Evm, verify_xmss: XmssVerifier = verify_xmss_default) -> None:
-    """Dispatch system drain, fee query or exit admission."""
-    # System processing bypasses public admission and proof verification.
-    if evm.message.caller == SYSTEM_ADDRESS:
-        evm.output = process_system_call(evm)
-        return
-
-    # Empty public input queries pricing without changing queue state.
-    if not evm.message.data:
-        fee: U256 = get_fee(evm, TARGET_REQUESTS_PER_BLOCK)
-        require(evm.message.value == 0, "fee query cannot receive value")
-        evm.output = word(fee)
-        return
-
-    # Only the nonempty public path can admit a signed request.
-    evm.output = add_exit_request(
-        evm, U256(evm.message.block_env.chain_id), verify_xmss
-    )

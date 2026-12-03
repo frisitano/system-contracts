@@ -10,22 +10,22 @@ from ethereum_types.bytes import Bytes32, Bytes48, Bytes96
 from ethereum_types.numeric import U64, U256
 
 from system_contracts.drafts.leanxmss.types import XmssSignature
-from system_contracts.drafts.validators.pq_voluntary_exit.types import (
+from system_contracts.drafts.validators.pq_voluntary_exit.spec import (
     XMSSExitRequest,
     XMSSExitRequestInput,
 )
-from system_contracts.forks.amsterdam.builders.deposits.types import (
+from system_contracts.forks.amsterdam.builders.deposits.spec import (
     BuilderDepositRequest,
 )
-from system_contracts.forks.amsterdam.builders.exits.types import (
+from system_contracts.forks.amsterdam.builders.exits.spec import (
     BuilderExitRequest,
     BuilderExitRequestInput,
 )
-from system_contracts.forks.prague.validators.consolidations.types import (
+from system_contracts.forks.prague.validators.consolidations.spec import (
     ValidatorConsolidationRequest,
     ValidatorConsolidationRequestInput,
 )
-from system_contracts.forks.prague.validators.withdrawals.types import (
+from system_contracts.forks.prague.validators.withdrawals.spec import (
     ValidatorWithdrawalRequest,
     ValidatorWithdrawalRequestInput,
 )
@@ -168,11 +168,11 @@ def test_exit_inputs_and_cl_records_have_distinct_fields() -> None:
 def test_registration_input_output_projection() -> None:
     from ethereum_types.bytes import Bytes64
 
-    from system_contracts.drafts.builders.pq_registration.types import (
+    from system_contracts.drafts.builders.pq_registration.spec import (
         BuilderRegistrationRequest,
         BuilderRegistrationRequestInput,
     )
-    from system_contracts.drafts.validators.pq_registration.types import (
+    from system_contracts.drafts.validators.pq_registration.spec import (
         ValidatorRegistrationRequest,
         ValidatorRegistrationRequestInput,
     )
@@ -209,11 +209,9 @@ def test_deposit_output_matches_eels_event_extraction() -> None:
     from ethereum.forks.prague.requests import extract_deposit_data
 
     from system_contracts.forks.muir_glacier.validators.deposit.spec import (
-        encode_bytes,
-    )
-    from system_contracts.forks.muir_glacier.validators.deposit.types import (
         ValidatorDepositRequest,
         ValidatorDepositRequestInput,
+        encode_bytes,
     )
 
     calldata = ValidatorDepositRequestInput(

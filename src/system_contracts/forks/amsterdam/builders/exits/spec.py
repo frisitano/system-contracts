@@ -12,18 +12,41 @@ admission. Deployment does not imply active mainnet system-hook routing; this
 module remains an explicitly selected reference.
 """
 
+from dataclasses import dataclass
+
 from ethereum.forks.prague.vm import Evm
 from ethereum.state import Address
+from ethereum_types.bytes import Bytes48
 from ethereum_types.numeric import U256
 
+from .....packed import PackedRecord
 from .....primitives import SYSTEM_ADDRESS, require, word
 from .....utils.queue import dequeue, enqueue
 from ..fees import finish_block, get_fee
-from .types import BuilderExitRequest, BuilderExitRequestInput
 
 ADDRESS = Address(bytes.fromhex("000064d678505ad48f8ccb093bc65613800e8282"))
 MAX_REQUESTS_PER_BLOCK = 16
 TARGET_REQUESTS_PER_BLOCK = 2
+
+
+@dataclass(frozen=True)
+class BuilderExitRequestInput(PackedRecord):
+    """Raw public request contains only the builder key."""
+
+    public_key: Bytes48
+
+
+@dataclass(frozen=True)
+class BuilderExitRequest(PackedRecord):
+    """Consensus output includes the submitting EL address."""
+
+    source_address: Address
+    public_key: Bytes48
+
+
+def execute(evm: Evm) -> None:
+    """Execute this contract in the EELS call frame."""
+    evm.output = dispatch(evm)
 
 
 def dispatch(evm: Evm) -> bytes:
@@ -56,8 +79,3 @@ def dispatch(evm: Evm) -> bytes:
 
     enqueue(evm, request.encode(byteorder="big"), 3, caller=True)
     return b""
-
-
-def execute(evm: Evm) -> None:
-    """Execute this contract in the EELS call frame."""
-    evm.output = dispatch(evm)

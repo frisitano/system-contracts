@@ -1,7 +1,7 @@
 # Contract request types
 
-Each contract's `types.py` defines its calldata and CL-facing schemas.
-`spec.py` imports those definitions. Later forks reuse unchanged definitions;
+Each contract's `spec.py` defines its calldata and CL-facing schemas near the
+top, followed by entry points, operations and lower-level helpers. Later forks reuse unchanged definitions;
 no version suffix is needed while the fork/contract namespace is unambiguous.
 Naming changes do not change bytes, signing domains or protocol activation.
 

@@ -32,6 +32,63 @@ class XmssHash(FixedBytes):
     LENGTH = 16
 
 
+def execute(evm: Evm) -> None:
+    """Match wrapper raw key32/message32/proof2404 -> word1 or empty revert.
+
+    The upstream test wrapper has no caller/value policy and no storage writes;
+    even attached value is not rejected by its runtime. EELS owns transfer.
+    """
+    data: bytes = evm.message.data
+    require(len(data) == 2468, "expected key32/message32/proof2404")
+
+    # The wrapper restricts policy to leaf zero, unlike the pure verifier.
+    require(verify_leaf_zero(data[:32], data[32:64], data[64:]), "invalid PoP")
+
+    # Success is a raw EVM word, not an ABI-encoded bytes value.
+    evm.output = word(U256(1))
+
+
+def verify(public_key: bytes, message: bytes, signature: bytes) -> bool:
+    """Verify a two-layer signature, returning false for malformed widths."""
+    if (
+        len(public_key) != 32
+        or len(message) != 32
+        or len(signature) != SIGNATURE_LENGTH
+    ):
+        return False
+
+    # Split the trusted public key into its root and public hash parameter.
+    expected_root = XmssHash(public_key[:16])
+    parameter = XmssHash(public_key[16:])
+    leaf = U256.from_le_bytes(signature[:4])
+
+    # The bottom layer signs the application message at the submitted index.
+    bottom: XmssHash | None = _layer_root(
+        parameter, U256(0), leaf, message, signature[4 : 4 + LAYER_LENGTH]
+    )
+    if bottom is None:
+        return False
+
+    # The top layer signs the bottom root using the bottom tree's number.
+    top: XmssHash | None = _layer_root(
+        parameter,
+        U256(1),
+        leaf >> U256(16),
+        bottom,
+        signature[4 + LAYER_LENGTH :],
+    )
+
+    # Both valid codewords and a matching public root are required.
+    return top == expected_root
+
+
+def verify_leaf_zero(
+    public_key: bytes, message: bytes, signature: bytes
+) -> bool:
+    """Apply the stricter leaf-zero policy of the sys-asm PoP wrapper."""
+    return signature[:4] == bytes(4) and verify(public_key, message, signature)
+
+
 def _hash(data: bytes) -> XmssHash:
     """Every XMSS node/digest is the first 16 bytes of Keccak-256."""
     return XmssHash(keccak256(data)[:16])
@@ -107,60 +164,3 @@ def _layer_root(
             + children
         )
     return node
-
-
-def verify(public_key: bytes, message: bytes, signature: bytes) -> bool:
-    """Verify a two-layer signature, returning false for malformed widths."""
-    if (
-        len(public_key) != 32
-        or len(message) != 32
-        or len(signature) != SIGNATURE_LENGTH
-    ):
-        return False
-
-    # Split the trusted public key into its root and public hash parameter.
-    expected_root = XmssHash(public_key[:16])
-    parameter = XmssHash(public_key[16:])
-    leaf = U256.from_le_bytes(signature[:4])
-
-    # The bottom layer signs the application message at the submitted index.
-    bottom: XmssHash | None = _layer_root(
-        parameter, U256(0), leaf, message, signature[4 : 4 + LAYER_LENGTH]
-    )
-    if bottom is None:
-        return False
-
-    # The top layer signs the bottom root using the bottom tree's number.
-    top: XmssHash | None = _layer_root(
-        parameter,
-        U256(1),
-        leaf >> U256(16),
-        bottom,
-        signature[4 + LAYER_LENGTH :],
-    )
-
-    # Both valid codewords and a matching public root are required.
-    return top == expected_root
-
-
-def verify_leaf_zero(
-    public_key: bytes, message: bytes, signature: bytes
-) -> bool:
-    """Apply the stricter leaf-zero policy of the sys-asm PoP wrapper."""
-    return signature[:4] == bytes(4) and verify(public_key, message, signature)
-
-
-def execute(evm: Evm) -> None:
-    """Match wrapper raw key32/message32/proof2404 -> word1 or empty revert.
-
-    The upstream test wrapper has no caller/value policy and no storage writes;
-    even attached value is not rejected by its runtime. EELS owns transfer.
-    """
-    data: bytes = evm.message.data
-    require(len(data) == 2468, "expected key32/message32/proof2404")
-
-    # The wrapper restricts policy to leaf zero, unlike the pure verifier.
-    require(verify_leaf_zero(data[:32], data[32:64], data[64:]), "invalid PoP")
-
-    # Success is a raw EVM word, not an ABI-encoded bytes value.
-    evm.output = word(U256(1))

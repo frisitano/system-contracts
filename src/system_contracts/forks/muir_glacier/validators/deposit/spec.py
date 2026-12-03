@@ -17,8 +17,9 @@ execution profile is implemented. Constructor-initialized zero hashes must
 already exist in the supplied account storage.
 """
 
+from dataclasses import dataclass
 from hashlib import sha256
-from typing import cast
+from typing import NamedTuple, cast
 
 from eth_abi.abi import decode, encode
 from eth_abi.exceptions import DecodingError
@@ -30,6 +31,7 @@ from ethereum.state import Address
 from ethereum_types.bytes import Bytes4, Bytes8, Bytes32, Bytes48, Bytes96
 from ethereum_types.numeric import U64, U256
 
+from .....packed import PackedRecord
 from .....primitives import (
     read_storage,
     require,
@@ -37,7 +39,6 @@ from .....primitives import (
     word,
     write_storage,
 )
-from .types import ValidatorDepositRequest, ValidatorDepositRequestInput
 
 ADDRESS = Address(bytes.fromhex("00000000219ab540356cbb839cbe05303d7705fa"))
 # Storage: frontier branches[0..31], deposit_count[32], zero_hashes[33..64].
@@ -55,58 +56,56 @@ DEPOSIT_INTERFACE = bytes.fromhex("85640907")
 EVENT_TOPIC = keccak256(b"DepositEvent(bytes,bytes,bytes,bytes,bytes)")
 
 
-def hash_pair(data: bytes) -> Bytes32:
-    """Use the same hashlib SHA-256 primitive as the EELS precompile."""
-    return Bytes32(sha256(data).digest())
+class ValidatorDepositRequestInput(NamedTuple):
+    """Length-checked ABI fields; signature validity is separate."""
+
+    public_key: Bytes48
+    withdrawal_credentials: Bytes32
+    signature: Bytes96
+    deposit_data_root: Bytes32
 
 
-def encode_bytes(values: tuple[bytes, ...]) -> bytes:
-    """Encode dynamic byte fields for deposit events and count responses."""
-    return encode(("bytes",) * len(values), values)
+@dataclass(frozen=True)
+class ValidatorDepositRequest(PackedRecord):
+    """Deposit event fields, packed with little-endian amount and index."""
+
+    public_key: Bytes48
+    withdrawal_credentials: Bytes32
+    amount_gwei: U64
+    signature: Bytes96
+    index: U64
 
 
-def decode_deposit(data: bytes) -> ValidatorDepositRequestInput:
-    """Decode the selector-free deposit ABI without strict byte padding.
+def execute(evm: Evm) -> None:
+    """Execute this contract in the EELS call frame."""
+    evm.output = dispatch(evm)
 
-    Solidity 0.6.11 accepts unaligned/overlapping tails and does not require
-    zero-filled bytes padding. Keep those behaviors in the bytecode tests;
-    strict=False relaxes eth-abi's dynamic-bytes padding validation.
-    The constant schema guarantees four bytes values despite the library's
-    generic tuple[Any, ...] annotation. Contract field lengths are checked
-    after decoding, separately from the ABI representation.
-    """
-    # strict=False also permits short byte tails. Solidity does not: retain
-    # its explicit bounds before the generic decoder reads any dynamic field.
-    require(len(data) >= 128, "ABI head truncated")
-    for index in range(3):
-        offset: int = int.from_bytes(data[index * 32 : (index + 1) * 32])
-        require(offset <= 2**64 - 1, "ABI offset too large")
-        require(offset + 32 <= len(data), "ABI length word missing")
-        size: int = int.from_bytes(data[offset : offset + 32])
-        require(size <= 2**64 - 1, "ABI length too large")
-        require(offset + 32 + size <= len(data), "ABI bytes truncated")
 
-    # Decode representation separately from the contract's field-size rules.
-    try:
-        values = decode(
-            ("bytes", "bytes", "bytes", "bytes32"), data, strict=False
+def dispatch(evm: Evm) -> bytes:
+    """Dispatch deployed selectors, enforcing the nonpayable view ABI."""
+    raw_selector: bytes = evm.message.data[:4]
+    require(len(raw_selector) == 4, "missing selector")
+    selector = Bytes4(raw_selector)
+    if selector == DEPOSIT:
+        return deposit(evm)
+
+    # Only deposit is payable; all remaining selectors are nonpayable reads.
+    require(evm.message.value == 0, "nonpayable function")
+    if selector == GET_ROOT:
+        return get_deposit_root(evm)
+    if selector == GET_COUNT:
+        count: U64 = U64.from_be_bytes(
+            read_storage(evm, COUNT_SLOT).to_be_bytes32()[-8:]
         )
-    except DecodingError as error:
-        raise Revert("invalid deposit ABI") from error
-    public_key, credentials, signature, root = cast(
-        tuple[bytes, bytes, bytes, bytes], values
-    )
-
-    # Only exact contract widths can become EELS fixed-byte request fields.
-    require(len(public_key) == 48, "invalid pubkey length")
-    require(len(credentials) == 32, "invalid withdrawal credentials length")
-    require(len(signature) == 96, "invalid signature length")
-    return ValidatorDepositRequestInput(
-        Bytes48(public_key),
-        Bytes32(credentials),
-        Bytes96(signature),
-        Bytes32(root),
-    )
+        return encode_bytes((count.to_le_bytes8(),))
+    if selector == SUPPORTS_INTERFACE:
+        require(len(evm.message.data) >= 36, "ABI bytes4 truncated")
+        interface = Bytes4(evm.message.data[4:8])
+        return word(
+            U256(int(interface in (SUPPORTS_INTERFACE, DEPOSIT_INTERFACE)))
+        )
+    require(False, "unknown selector")
+    return b""
 
 
 def get_deposit_root(evm: Evm) -> bytes:
@@ -210,33 +209,55 @@ def deposit(evm: Evm) -> bytes:
     raise AssertionError("unreachable frontier height")
 
 
-def dispatch(evm: Evm) -> bytes:
-    """Dispatch deployed selectors, enforcing the nonpayable view ABI."""
-    raw_selector: bytes = evm.message.data[:4]
-    require(len(raw_selector) == 4, "missing selector")
-    selector = Bytes4(raw_selector)
-    if selector == DEPOSIT:
-        return deposit(evm)
+def hash_pair(data: bytes) -> Bytes32:
+    """Use the same hashlib SHA-256 primitive as the EELS precompile."""
+    return Bytes32(sha256(data).digest())
 
-    # Only deposit is payable; all remaining selectors are nonpayable reads.
-    require(evm.message.value == 0, "nonpayable function")
-    if selector == GET_ROOT:
-        return get_deposit_root(evm)
-    if selector == GET_COUNT:
-        count: U64 = U64.from_be_bytes(
-            read_storage(evm, COUNT_SLOT).to_be_bytes32()[-8:]
+
+def encode_bytes(values: tuple[bytes, ...]) -> bytes:
+    """Encode dynamic byte fields for deposit events and count responses."""
+    return encode(("bytes",) * len(values), values)
+
+
+def decode_deposit(data: bytes) -> ValidatorDepositRequestInput:
+    """Decode the selector-free deposit ABI without strict byte padding.
+
+    Solidity 0.6.11 accepts unaligned/overlapping tails and does not require
+    zero-filled bytes padding. Keep those behaviors in the bytecode tests;
+    strict=False relaxes eth-abi's dynamic-bytes padding validation.
+    The constant schema guarantees four bytes values despite the library's
+    generic tuple[Any, ...] annotation. Contract field lengths are checked
+    after decoding, separately from the ABI representation.
+    """
+    # strict=False also permits short byte tails. Solidity does not: retain
+    # its explicit bounds before the generic decoder reads any dynamic field.
+    require(len(data) >= 128, "ABI head truncated")
+    for index in range(3):
+        offset: int = int.from_bytes(data[index * 32 : (index + 1) * 32])
+        require(offset <= 2**64 - 1, "ABI offset too large")
+        require(offset + 32 <= len(data), "ABI length word missing")
+        size: int = int.from_bytes(data[offset : offset + 32])
+        require(size <= 2**64 - 1, "ABI length too large")
+        require(offset + 32 + size <= len(data), "ABI bytes truncated")
+
+    # Decode representation separately from the contract's field-size rules.
+    try:
+        values = decode(
+            ("bytes", "bytes", "bytes", "bytes32"), data, strict=False
         )
-        return encode_bytes((count.to_le_bytes8(),))
-    if selector == SUPPORTS_INTERFACE:
-        require(len(evm.message.data) >= 36, "ABI bytes4 truncated")
-        interface = Bytes4(evm.message.data[4:8])
-        return word(
-            U256(int(interface in (SUPPORTS_INTERFACE, DEPOSIT_INTERFACE)))
-        )
-    require(False, "unknown selector")
-    return b""
+    except DecodingError as error:
+        raise Revert("invalid deposit ABI") from error
+    public_key, credentials, signature, root = cast(
+        tuple[bytes, bytes, bytes, bytes], values
+    )
 
-
-def execute(evm: Evm) -> None:
-    """Execute this contract in the EELS call frame."""
-    evm.output = dispatch(evm)
+    # Only exact contract widths can become EELS fixed-byte request fields.
+    require(len(public_key) == 48, "invalid pubkey length")
+    require(len(credentials) == 32, "invalid withdrawal credentials length")
+    require(len(signature) == 96, "invalid signature length")
+    return ValidatorDepositRequestInput(
+        Bytes48(public_key),
+        Bytes32(credentials),
+        Bytes96(signature),
+        Bytes32(root),
+    )

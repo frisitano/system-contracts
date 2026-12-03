@@ -95,7 +95,7 @@
       "runtime": "forks/prague/validators/withdrawals/runtime.hex",
       "input_schema": "ValidatorWithdrawalRequestInput",
       "output_schema": "ValidatorWithdrawalRequest",
-      "schema_module": "forks/prague/validators/withdrawals/types.py"
+      "schema_module": "forks/prague/validators/withdrawals/spec.py"
     },
     {
       "name": "consolidations",
@@ -134,7 +134,7 @@
       "runtime": "forks/prague/validators/consolidations/runtime.hex",
       "input_schema": "ValidatorConsolidationRequestInput",
       "output_schema": "ValidatorConsolidationRequest",
-      "schema_module": "forks/prague/validators/consolidations/types.py"
+      "schema_module": "forks/prague/validators/consolidations/spec.py"
     },
     {
       "name": "deposit",
@@ -175,7 +175,7 @@
       "runtime": "forks/muir_glacier/validators/deposit/runtime.hex",
       "input_schema": "ValidatorDepositRequestInput",
       "output_schema": "ValidatorDepositRequest",
-      "schema_module": "forks/muir_glacier/validators/deposit/types.py"
+      "schema_module": "forks/muir_glacier/validators/deposit/spec.py"
     },
     {
       "name": "builder_deposits",
@@ -195,7 +195,7 @@
       "runtime": "forks/amsterdam/builders/deposits/runtime.hex",
       "input_schema": "BuilderDepositRequest",
       "output_schema": "BuilderDepositRequest",
-      "schema_module": "forks/amsterdam/builders/deposits/types.py"
+      "schema_module": "forks/amsterdam/builders/deposits/spec.py"
     },
     {
       "name": "builder_exits",
@@ -215,7 +215,7 @@
       "runtime": "forks/amsterdam/builders/exits/runtime.hex",
       "input_schema": "BuilderExitRequestInput",
       "output_schema": "BuilderExitRequest",
-      "schema_module": "forks/amsterdam/builders/exits/types.py"
+      "schema_module": "forks/amsterdam/builders/exits/spec.py"
     }
   ],
   "infrastructure": [
@@ -248,7 +248,7 @@
       "integration_revision": "dc9cc667f4e23a0bd2d1506175e8c776f81143b4",
       "input_schema": "ValidatorRegistrationRequestInput",
       "output_schema": "ValidatorRegistrationRequest",
-      "schema_module": "drafts/validators/pq_registration/types.py"
+      "schema_module": "drafts/validators/pq_registration/spec.py"
     },
     {
       "name": "pq_builder_registration",
@@ -266,7 +266,7 @@
       "integration_revision": "dc9cc667f4e23a0bd2d1506175e8c776f81143b4",
       "input_schema": "BuilderRegistrationRequestInput",
       "output_schema": "BuilderRegistrationRequest",
-      "schema_module": "drafts/builders/pq_registration/types.py"
+      "schema_module": "drafts/builders/pq_registration/spec.py"
     },
     {
       "name": "pq_voluntary_exit",
@@ -296,7 +296,7 @@
       "fee_policy": "count-inclusive dynamic quote; excess/count update on system call; no pre-fork fixed fee",
       "input_schema": "XMSSExitRequestInput",
       "output_schema": "XMSSExitRequest",
-      "schema_module": "drafts/validators/pq_voluntary_exit/types.py"
+      "schema_module": "drafts/validators/pq_voluntary_exit/spec.py"
     }
   ],
   "dependencies": [

@@ -30,6 +30,18 @@ ADDRESS = Address(bytes.fromhex("000f3df6d732807ef1319fb7b8bb8522d0beac02"))
 HISTORY_BUFFER_LENGTH = 8191
 
 
+def execute(evm: Evm) -> None:
+    """Execute this contract in the EELS call frame."""
+    evm.output = dispatch(evm)
+
+
+def dispatch(evm: Evm) -> bytes:
+    """Select the privileged writer or public reader by caller."""
+    if evm.message.caller == SYSTEM_ADDRESS:
+        return set_beacon_root(evm)
+    return get_beacon_root(evm)
+
+
 def get_beacon_root(evm: Evm) -> bytes:
     """Return the root for an exactly matching nonzero timestamp."""
     require(len(evm.message.data) == 32, "input must be 32 bytes")
@@ -61,15 +73,3 @@ def set_beacon_root(evm: Evm) -> bytes:
         calldata_word(evm.message.data),
     )
     return b""
-
-
-def dispatch(evm: Evm) -> bytes:
-    """Select the privileged writer or public reader by caller."""
-    if evm.message.caller == SYSTEM_ADDRESS:
-        return set_beacon_root(evm)
-    return get_beacon_root(evm)
-
-
-def execute(evm: Evm) -> None:
-    """Execute this contract in the EELS call frame."""
-    evm.output = dispatch(evm)

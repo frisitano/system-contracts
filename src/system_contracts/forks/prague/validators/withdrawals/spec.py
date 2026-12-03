@@ -13,18 +13,59 @@ amount. The EL contract retains attached value, including overpayment. Its raw
 56-byte wire input has no Solidity function selector.
 """
 
+from dataclasses import dataclass
+
 from ethereum.forks.prague.vm import Evm
 from ethereum.state import Address
-from ethereum_types.numeric import U256
+from ethereum_types.bytes import Bytes48
+from ethereum_types.numeric import U64, U256
 
+from .....packed import PackedRecord
 from .....primitives import SYSTEM_ADDRESS, require, word
 from .....utils.queue import dequeue, enqueue
 from ..fees import finish_block, get_fee
-from .types import ValidatorWithdrawalRequest, ValidatorWithdrawalRequestInput
 
 ADDRESS = Address(bytes.fromhex("00000961ef480eb55e80d19ad83579a64c007002"))
 MAX_REQUESTS_PER_BLOCK = 16
 TARGET_REQUESTS_PER_BLOCK = 2
+
+
+@dataclass(frozen=True)
+class ValidatorWithdrawalRequestInput(PackedRecord):
+    """Validated wire fields; byte widths do not establish CL eligibility."""
+
+    public_key: Bytes48
+    amount_gwei: U64
+
+
+@dataclass(frozen=True)
+class ValidatorWithdrawalRequest(PackedRecord):
+    """Consensus-facing record adds the authenticated EL caller."""
+
+    source_address: Address
+    public_key: Bytes48
+    amount_gwei: U64
+
+
+def execute(evm: Evm) -> None:
+    """Execute this contract in the EELS call frame."""
+    evm.output = dispatch(evm)
+
+
+def dispatch(evm: Evm) -> bytes:
+    """Select system processing, fee query or request admission."""
+    # Privileged processing takes precedence over public calldata dispatch.
+    if evm.message.caller == SYSTEM_ADDRESS:
+        return read_withdrawal_requests(evm)
+
+    # Empty public input is a read-only fee query, never a request.
+    if not evm.message.data:
+        require(evm.message.value == 0, "fee query cannot receive value")
+        fee_wei = U256(get_fee(evm))
+        return word(fee_wei)
+
+    # Nonempty public input follows the contract-specific admission rules.
+    return add_withdrawal_request(evm)
 
 
 def add_withdrawal_request(evm: Evm) -> bytes:
@@ -61,24 +102,3 @@ def read_withdrawal_requests(evm: Evm) -> bytes:
     # Price the block's admissions and reset its count after the FIFO drain.
     finish_block(evm, TARGET_REQUESTS_PER_BLOCK)
     return output
-
-
-def dispatch(evm: Evm) -> bytes:
-    """Select system processing, fee query or request admission."""
-    # Privileged processing takes precedence over public calldata dispatch.
-    if evm.message.caller == SYSTEM_ADDRESS:
-        return read_withdrawal_requests(evm)
-
-    # Empty public input is a read-only fee query, never a request.
-    if not evm.message.data:
-        require(evm.message.value == 0, "fee query cannot receive value")
-        fee_wei = U256(get_fee(evm))
-        return word(fee_wei)
-
-    # Nonempty public input follows the contract-specific admission rules.
-    return add_withdrawal_request(evm)
-
-
-def execute(evm: Evm) -> None:
-    """Execute this contract in the EELS call frame."""
-    evm.output = dispatch(evm)

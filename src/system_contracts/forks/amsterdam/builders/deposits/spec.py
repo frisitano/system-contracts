@@ -12,20 +12,38 @@ source namespace does not assert that its privileged hooks are active on
 mainnet. Pre-fork deposit acceptance and hook activation are distinct.
 """
 
+from dataclasses import dataclass
+
 from ethereum.forks.prague.vm import Evm
 from ethereum.state import Address
+from ethereum_types.bytes import Bytes32, Bytes48, Bytes96
 from ethereum_types.numeric import U64, U256
 
+from .....packed import PackedRecord
 from .....primitives import SYSTEM_ADDRESS, require, word
 from .....utils.queue import dequeue, enqueue
 from ..fees import finish_block, get_fee
-from .types import BuilderDepositRequest
 
 ADDRESS = Address(bytes.fromhex("0000bff46984e3725691fa540a8c7589300d8282"))
 MAX_REQUESTS_PER_BLOCK = 64
 TARGET_REQUESTS_PER_BLOCK = 8
 MIN_AMOUNT_GWEI = 10**9
 GWEI = 10**9
+
+
+@dataclass(frozen=True)
+class BuilderDepositRequest(PackedRecord):
+    """Validated wire fields; byte widths do not establish CL eligibility."""
+
+    public_key: Bytes48
+    withdrawal_credentials: Bytes32
+    amount_gwei: U64
+    signature: Bytes96
+
+
+def execute(evm: Evm) -> None:
+    """Execute this contract in the EELS call frame."""
+    evm.output = dispatch(evm)
 
 
 def dispatch(evm: Evm) -> bytes:
@@ -63,8 +81,3 @@ def dispatch(evm: Evm) -> bytes:
     # The EL contract verifies neither credentials nor BLS proof-of-possession.
     enqueue(evm, request.encode(byteorder="big"), 6, caller=False)
     return b""
-
-
-def execute(evm: Evm) -> None:
-    """Execute this contract in the EELS call frame."""
-    evm.output = dispatch(evm)

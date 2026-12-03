@@ -16,16 +16,19 @@ Python dependency. No activation or production native-verifier assurance is
 asserted. This draft is absent from deployed-fork registries.
 """
 
+from dataclasses import dataclass
+
 from ethereum.forks.prague.vm import Evm
-from ethereum_types.bytes import Bytes32
+from ethereum.state import Address
+from ethereum_types.bytes import Bytes32, Bytes48
 from ethereum_types.numeric import U256
 
+from ....packed import PackedRecord
 from ....primitives import SYSTEM_ADDRESS, require, word
 from ....utils.queue import enqueue
 from ...leanxmss.spec import verify_leaf_zero as verify_xmss_default
-from ...leanxmss.types import SIGNATURE_LENGTH, XmssVerifier
+from ...leanxmss.types import SIGNATURE_LENGTH, XmssSignature, XmssVerifier
 from ...registration import check_proof, get_fee, process_system_call
-from .types import BuilderRegistrationRequest, BuilderRegistrationRequestInput
 
 INPUT_LENGTH = 80
 REQUEST_LENGTH = INPUT_LENGTH + SIGNATURE_LENGTH
@@ -36,42 +39,22 @@ MAX_REQUESTS_PER_BLOCK = 1024
 SOURCE_REVISION = "032311a17d2478576c7711006380c3876cba534d"
 
 
-def check_signature(
-    request: bytes, chain_id: U256, verify_xmss: XmssVerifier
-) -> BuilderRegistrationRequestInput:
-    """Decode this role's exact layout, then use the common PoP verifier."""
-    decoded = BuilderRegistrationRequestInput.decode(request, byteorder="big")
-    check_proof(
-        chain_id,
-        decoded.builder_pubkey,
-        Bytes32(decoded.pq_data[:32]),
-        decoded.signature,
-        verify_xmss,
-    )
+@dataclass(frozen=True)
+class BuilderRegistrationRequestInput(PackedRecord):
+    """Raw builder key, XMSS key and proof; CL authority remains separate."""
 
-    return decoded
+    builder_pubkey: Bytes48
+    pq_data: Bytes32
+    signature: XmssSignature
 
 
-def add_pq_registration_request(
-    evm: Evm, chain_id: U256, verify_xmss: XmssVerifier
-) -> bytes:
-    """Queue caller/BLS/PQ after PoP; no fixed admission-count cap applies."""
-    fee: U256 = get_fee(evm, TARGET_REQUESTS_PER_BLOCK)
-    require(
-        len(evm.message.data) == REQUEST_LENGTH, "request must be 2484 bytes"
-    )
-    require(evm.message.value >= fee, "fee")
+@dataclass(frozen=True)
+class BuilderRegistrationRequest(PackedRecord):
+    """CL-facing caller/key binding; proof omitted, authority checked by CL."""
 
-    # Verify possession before any request or admission count is persisted.
-    request = check_signature(evm.message.data, chain_id, verify_xmss)
-    record = BuilderRegistrationRequest(
-        evm.message.caller, request.builder_pubkey, request.pq_data
-    )
-
-    # The upstream queue shares EIP-8282's four header slots and four-word
-    # caller-prefixed records. Its last word excludes all proof bytes.
-    enqueue(evm, record.encode(byteorder="big")[20:], 4, caller=True)
-    return b""
+    source_address: Address
+    builder_pubkey: Bytes48
+    pq_data: Bytes32
 
 
 def execute(evm: Evm, verify_xmss: XmssVerifier = verify_xmss_default) -> None:
@@ -98,3 +81,41 @@ def execute(evm: Evm, verify_xmss: XmssVerifier = verify_xmss_default) -> None:
     evm.output = add_pq_registration_request(
         evm, U256(evm.message.block_env.chain_id), verify_xmss
     )
+
+
+def add_pq_registration_request(
+    evm: Evm, chain_id: U256, verify_xmss: XmssVerifier
+) -> bytes:
+    """Queue caller/BLS/PQ after PoP; no fixed admission-count cap applies."""
+    fee: U256 = get_fee(evm, TARGET_REQUESTS_PER_BLOCK)
+    require(
+        len(evm.message.data) == REQUEST_LENGTH, "request must be 2484 bytes"
+    )
+    require(evm.message.value >= fee, "fee")
+
+    # Verify possession before any request or admission count is persisted.
+    request = check_signature(evm.message.data, chain_id, verify_xmss)
+    record = BuilderRegistrationRequest(
+        evm.message.caller, request.builder_pubkey, request.pq_data
+    )
+
+    # The upstream queue shares EIP-8282's four header slots and four-word
+    # caller-prefixed records. Its last word excludes all proof bytes.
+    enqueue(evm, record.encode(byteorder="big")[20:], 4, caller=True)
+    return b""
+
+
+def check_signature(
+    request: bytes, chain_id: U256, verify_xmss: XmssVerifier
+) -> BuilderRegistrationRequestInput:
+    """Decode this role's exact layout, then use the common PoP verifier."""
+    decoded = BuilderRegistrationRequestInput.decode(request, byteorder="big")
+    check_proof(
+        chain_id,
+        decoded.builder_pubkey,
+        Bytes32(decoded.pq_data[:32]),
+        decoded.signature,
+        verify_xmss,
+    )
+
+    return decoded

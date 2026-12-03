@@ -29,6 +29,18 @@ ADDRESS = Address(bytes.fromhex("0000f90827f1c53a10cb7a02335b175320002935"))
 HISTORY_SERVE_WINDOW = 8191
 
 
+def execute(evm: Evm) -> None:
+    """Execute this contract in the EELS call frame."""
+    evm.output = dispatch(evm)
+
+
+def dispatch(evm: Evm) -> bytes:
+    """Select the privileged writer or public reader by caller."""
+    if evm.message.caller == SYSTEM_ADDRESS:
+        return set_block_hash(evm)
+    return get_block_hash(evm)
+
+
 def get_block_hash(evm: Evm) -> bytes:
     """Return a retained historical hash, rejecting current/future blocks."""
     require(len(evm.message.data) == 32, "input must be 32 bytes")
@@ -53,15 +65,3 @@ def set_block_hash(evm: Evm) -> bytes:
         calldata_word(evm.message.data),
     )
     return b""
-
-
-def dispatch(evm: Evm) -> bytes:
-    """Select the privileged writer or public reader by caller."""
-    if evm.message.caller == SYSTEM_ADDRESS:
-        return set_block_hash(evm)
-    return get_block_hash(evm)
-
-
-def execute(evm: Evm) -> None:
-    """Execute this contract in the EELS call frame."""
-    evm.output = dispatch(evm)
