@@ -42,8 +42,6 @@ uv run --locked pytest
 uv run --locked ruff format --check .
 uv run --locked ruff check .
 uv run --locked mypy
-uv run --locked python examples/withdrawal.py
-uv run --locked python examples/pq_exit.py
 ```
 
 `just check` runs the checks. EELS is pinned to
