@@ -16,7 +16,7 @@ readability and explicit state transitions over performance or abstractions.
   its named Python module. Pinned bytecode belongs in
   tests/fixtures/bytecode, loaded centrally by bytecode.py;
   keep __init__ small. Keep module headers focused on contract behavior;
-  preserve source pins in fixture manifests and THIRD_PARTY.md. Define contract
+  preserve source pins in fixture manifests; retain required upstream notices in LICENSE. Define contract
   calldata/output schemas near the top of the contract module; use Input
   for calldata and Request for CL-facing records, sharing identical fields
   where encodings can be selected explicitly. Follow types/constants with main

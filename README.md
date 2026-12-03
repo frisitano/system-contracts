@@ -1,70 +1,36 @@
 # System contracts
 
-Readable Python specifications for Ethereum protocol contracts, built directly
-on [execution-specs](https://github.com/ethereum/execution-specs) (EELS).
-Handlers accept its `Evm` frame, like precompiles. EELS owns messages, value
-transfer, state journals, exceptions and rollback. There is no separate call,
-context, account or result model.
+Python specifications for Ethereum system contracts, built on
+[execution-specs](https://github.com/ethereum/execution-specs). Handlers use EELS
+execution frames, state and rollback.
 
-Tooling follows execution-specs: uv, just, pytest, Ruff and strict mypy.
+## Contracts
 
-## Coverage
+- **History:** beacon roots and execution block hashes.
+- **Validators:** deposits, withdrawal requests and consolidations.
+- **Builders:** deposits and exit requests.
+- **Deployment:** deterministic CREATE2 factory.
+- **Drafts:** validator and builder PQ registration, XMSS voluntary exits and
+  leanXMSS verification.
 
-| Contract | Reference | Routing |
-| --- | --- | --- |
-| Beacon roots, EIP-4788 | `forks/cancun/history/beacon_roots.py` | Cancun/Prague reference registry |
-| Validator deposit | `forks/muir_glacier/validators/deposit.py` | Cancun/Prague reference registry |
-| History, EIP-2935 | `forks/prague/history/block_hashes.py` | Prague reference registry |
-| Withdrawal requests, EIP-7002 | `forks/prague/validators/withdrawals.py` | Prague reference registry |
-| Consolidation requests, EIP-7251 | `forks/prague/validators/consolidations.py` | Prague reference registry |
-| Builder deposits and exits, EIP-8282 | `forks/amsterdam/builders/` | Explicit opt-in; no active Prague system hooks |
-| Deterministic factory, EIP-7997 | `forks/prague/deployment/factory.py` | Separate deployment infrastructure |
+Builder references and draft contracts are opt-in. Fork namespaces organize
+specifications; they do not activate protocol rules.
 
-These references cover seven enumerated consensus-facing bytecode contracts
-plus the deterministic factory, not every application contract. Deployment and
-activation are separate: builder references remain explicit opt-in and are not
-active Prague system hooks. Full block processing is outside this package.
+## Layout
 
-The PQ voluntary-exit draft and
-PQ validator preregistration draft
-and PQ builder registration draft
-are opt-in,
-separate from deployed coverage. XMSS paths use the tested Python
-leanXMSS dependency, with explicit overrides.
-Its separate runtime is an upstream test wrapper, not a deployed contract.
-The exit draft accepts only XMSS v1 exits with a signed earliest-valid epoch. These wire formats and
-queue layouts are local design extensions, not upstream PR14 behavior.
+```text
+src/system_contracts/forks/   Contract specifications by fork and domain
+src/system_contracts/drafts/  Proposed contracts and verifier
+src/system_contracts/utils/   Shared queue, fee and state helpers
+tests/                       Tests, pinned bytecode and source manifests
+```
 
-Unchanged contracts have one definition under their deployment-era fork; later
-registries reuse it. Validator deposit was deployed during Muir Glacier on
-14 October 2020 ([Ethereum timeline](https://ethereum.org/ethereum-forks/#staking-deposit-contract-deployed)).
-Its source location does not add a complete Muir Glacier EVM execution profile.
+Contract modules define input/output types first, followed by entry points,
+operations and helpers. The validator deposit interface is in `deposit.sol`.
 
-Contract definitions are grouped within each fork by responsibility:
-`validators` (deposits, withdrawals/exits, consolidations), `builders`,
-`history` (beacon roots and execution hashes), and `deployment` (factory).
-Queue helpers stay with their consumers. Proposed PQ contracts stay under `drafts/validators` or `drafts/builders`;
-grouping them does not imply deployment or activation.
+## Development
 
-## Contract packages
-
-Single-file contracts are named modules within their fork/domain. Packages
-remain where multiple implementation files or contract assets belong together
-(leanXMSS shared types). Later fork registries reuse
-unchanged specs. Docstrings link to originating EIPs or canonical sources.
-Only validator deposit has an adjacent `deposit.sol`: it has a genuine selector-based
-ABI and event. Raw-calldata contracts are described directly by Python schemas
-and wire-format documentation, without fallback-only Solidity interfaces.
-
-Pinned runtime bytecode lives in `tests/fixtures/bytecode/*.hex`, separate from
-contract specifications. `bytecode.py` reads these fixtures in a checkout;
-wheels install identical files under `share/system-contracts/bytecode` and use
-distribution metadata to find them. Only the eight deployed references enter
-CODE. Both registration drafts and the leaf-zero XMSS wrapper retain their
-experimental fixtures without deployed registration. No exit bytecode is
-invented. Constructors are not synthesized; provenance stays in tests/fixtures.
-
-## Run
+Requires Python 3.12–3.13 and [uv](https://docs.astral.sh/uv/).
 
 ```sh
 uv sync --locked
@@ -74,45 +40,14 @@ uv run --locked ruff check .
 uv run --locked mypy
 ```
 
-`just check` runs the checks. EELS is pinned to
-`8fd0475c91acc1d2ccc5295a5167f6cbc7e9d7ca` in the dependency and lockfile.
+`just check` runs formatting, lint, type checks and tests together.
 
-Strict mypy covers the source package, shared EELS test helpers and the packed-record tests. Test
-observations carry explicit output/log/error/gas types; individual test functions
-are not all included in strict type checking. Deposit ABI decoding/encoding uses
-pinned `eth-abi`, retaining Solidity-specific bounds and permissive padding.
+## Execution
 
-Request decoders validate byte lengths before constructing EELS fixed-size
-fields (`Bytes32`, `Bytes48`, `Bytes96`, `U64`). Handlers annotate amounts in
-gwei, payments in wei, keys, hashes, outputs and collections explicitly. These
-width constraints do not establish cryptographic validity or CL authorization.
-EVM storage words and arithmetic use `U256` with explicit wrapping operations.
-Host loop counts, byte offsets and gas retain their appropriate `int`/`Uint`
-types; ring indexing and zero-clamped fee decay keep their distinct semantics.
+The interpreter adapter compares Python results with canonical EVM bytecode
+and uses the bytecode's gas and error results. Semantic-only mode skips that
+comparison and does not provide complete gas accounting. Consensus-layer
+processing and production client integration are outside this repository.
 
-Packed request and output dataclasses inherit `PackedRecord`. Its decode/encode
-methods derive field widths from EELS `FixedBytes` types, `U64` and `U256`;
-byte order is required explicitly. Short or trailing calldata reverts. Incorrect
-schema declarations or incorrectly typed constructed values are programming
-errors. This codec handles flat fixed-width packed records, not ABI or SSZ.
-Validator deposit ABI still uses eth-abi. PQ proof bytes have an explicit
-fixed-size EELS subtype; parsing their cryptographic internals remains separate.
-
-## Execution and assurance
-
-Each `execute(evm: Evm) -> None` sets `evm.output`. Named operations expose
-readable logic; small helpers encode words and access the actual EELS journal.
-The scoped interpreter adapter runs handlers during real EELS
-message processing, including nested calls. Its default verification mode also
-executes canonical bytecode, comparing effects and retaining the bytecode gas
-and error result. It provides no speedup. Opt-in semantic mode skips that
-oracle; most handlers then have **no complete execution gas schedule**.
-
-Tests compare selected stateful traces against canonical bytecode. Passing
-vectors is not a universal equivalence proof or a production native replacement.
-CL eligibility, full-fork processing, tracing and witness equivalence remain
-outside scope. The interpreter adapter is process-global and serial; semantic
-execution is not CPU-bounded by the bytecode gas budget. Do not serve untrusted
-workloads using this research adapter.
-
-Third-party source pins and licensing are recorded in [THIRD_PARTY.md](THIRD_PARTY.md).
+Pinned bytecode and source hashes are in `tests/fixtures`. Applicable upstream
+licence notices are retained in [LICENSE](LICENSE).
