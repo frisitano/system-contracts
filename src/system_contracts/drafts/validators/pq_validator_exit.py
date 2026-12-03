@@ -19,7 +19,7 @@ from ethereum.crypto.hash import keccak256
 from ethereum.forks.prague.vm import Evm
 from ethereum_types.numeric import U256
 
-from ..primitives import (
+from ...primitives import (
     SYSTEM_ADDRESS,
     WORD_MODULUS,
     emit_log,

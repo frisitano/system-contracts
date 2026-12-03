@@ -20,7 +20,7 @@ from ethereum.forks.prague.vm import Evm
 from ethereum.state import Address
 from ethereum_types.bytes import Bytes32
 
-from ...primitives import (
+from ....primitives import (
     read_storage,
     require,
     require_writable,

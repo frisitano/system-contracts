@@ -13,7 +13,7 @@ on.
 from ethereum.forks.prague.vm import Evm
 from ethereum.state import Address
 
-from ...primitives import SYSTEM_ADDRESS, require, word
+from ....primitives import SYSTEM_ADDRESS, require, word
 from .queue import dequeue, enqueue, finish_block, get_fee
 
 ADDRESS = Address(bytes.fromhex("0000bbddc7ce488642fb579f8b00f3a590007251"))

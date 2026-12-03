@@ -42,7 +42,7 @@ an exit already applied. Signers must not generate multiple signatures at leaf 1
 
 ## Executable specification
 
-`drafts/pq_validator_exit.py` provides `exit_message`, `check_signature`,
+`drafts/validators/pq_validator_exit.py` provides `exit_message`, `check_signature`,
 `fee_state`, `request_fee`, `add_exit_request`, `process_system_call` and
 `execute(evm: Evm, verify_xmss) -> None`. It consumes an actual EELS frame
 and sets `evm.output`. The chain ID comes from

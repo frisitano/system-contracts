@@ -18,10 +18,12 @@ from enum import StrEnum
 from ethereum.forks.prague.vm import Evm
 from ethereum.state import Address
 
-from .forks.amsterdam import builder_deposits, builder_exits
-from .forks.cancun import beacon_roots
-from .forks.muir_glacier import deposit
-from .forks.prague import consolidations, history, withdrawals
+from .forks.amsterdam.builders import deposits as builder_deposits
+from .forks.amsterdam.builders import exits as builder_exits
+from .forks.cancun.history import beacon_roots
+from .forks.muir_glacier.validators import deposit
+from .forks.prague.history import block_hashes as history
+from .forks.prague.validators import consolidations, withdrawals
 
 Handler = Callable[[Evm], None]
 

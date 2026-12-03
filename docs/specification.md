@@ -1,6 +1,6 @@
 # Specification structure
 
-`forks/<fork>/` contains contract operations and `execute(evm: Evm) -> None`
+`forks/<fork>/<domain>/` contains contract operations and `execute(evm: Evm) -> None`
 entrypoints. The frame, message, block/transaction environment, logs, errors and
 state are the actual pinned Prague EELS objects. There is no parallel Context,
 Call or Result abstraction. Imports identify the interpreter/type version used;

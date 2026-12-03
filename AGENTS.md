@@ -8,6 +8,8 @@ readability and explicit state transitions over performance or abstractions.
 - Keep contract behavior versioned by fork; never silently change an old fork.
 - Define each contract once under its deployment-era fork. Later registries
   reuse that definition; add another version only when contract behavior changes.
+- Group contracts within each fork by validators, builders, history or
+  deployment. Keep queue helpers beside their consumers and drafts distinct.
 - Use the pinned execution-specs types and state implementation, not parallel
   account/storage models. Keep the semantic/gas boundary explicit.
 - Update interface documentation and differential vectors with behavior changes.

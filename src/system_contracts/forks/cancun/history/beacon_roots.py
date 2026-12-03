@@ -13,7 +13,7 @@ assertion that Cancun executes with Prague's complete opcode rules.
 from ethereum.forks.prague.vm import Evm
 from ethereum.state import Address
 
-from ...primitives import (
+from ....primitives import (
     SYSTEM_ADDRESS,
     calldata_word,
     read_storage,

@@ -13,7 +13,7 @@ mainnet. Pre-fork deposit acceptance and hook activation are distinct.
 from ethereum.forks.prague.vm import Evm
 from ethereum.state import Address
 
-from ...primitives import SYSTEM_ADDRESS, require, word
+from ....primitives import SYSTEM_ADDRESS, require, word
 from .queue import dequeue, enqueue, finish_block, get_fee
 
 ADDRESS = Address(bytes.fromhex("0000bff46984e3725691fa540a8c7589300d8282"))

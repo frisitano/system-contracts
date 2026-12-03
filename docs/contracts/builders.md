@@ -1,7 +1,7 @@
 # Builder deposit and exit contracts
 
 These modules describe the deployed EIP-8282 runtime programs using EELS
-state and types. They are grouped under `forks.amsterdam` for explicit future
+state and types. They are grouped under `forks.amsterdam.builders` for explicit future
 fork selection. That name does not establish mainnet activation. At finalized
 mainnet block 26548293, both addresses contained code, while the sampled
 client's current `eth_config` omitted builder contracts. Deposit slot 0 was

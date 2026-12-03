@@ -14,9 +14,13 @@ from ethereum.state_mpt import State
 from ethereum_types.numeric import U256, Uint
 
 from system_contracts import CONTRACTS, Fork
-from system_contracts.forks.cancun import beacon_roots
-from system_contracts.forks.muir_glacier import deposit
-from system_contracts.forks.prague import consolidations, history, withdrawals
+from system_contracts.forks.cancun.history import beacon_roots
+from system_contracts.forks.muir_glacier.validators import deposit
+from system_contracts.forks.prague.history import block_hashes as history
+from system_contracts.forks.prague.validators import (
+    consolidations,
+    withdrawals,
+)
 
 USER = Address(b"\x12" * 20)
 OTHER = Address(b"\x34" * 20)

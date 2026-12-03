@@ -27,7 +27,9 @@
           "input": "first calldata word, zero-padded",
           "output_bytes": 0
         }
-      ]
+      ],
+      "domain": "history",
+      "reference_module": "forks/cancun/history/beacon_roots.py"
     },
     {
       "name": "history",
@@ -50,7 +52,9 @@
           "input": "first calldata word, zero-padded",
           "output_bytes": 0
         }
-      ]
+      ],
+      "domain": "history",
+      "reference_module": "forks/prague/history/block_hashes.py"
     },
     {
       "name": "withdrawals",
@@ -83,7 +87,9 @@
           "record_bytes": 76,
           "output": "caller20 ++ key48 ++ amount8 little-endian"
         }
-      ]
+      ],
+      "domain": "validators",
+      "reference_module": "forks/prague/validators/withdrawals.py"
     },
     {
       "name": "consolidations",
@@ -116,7 +122,9 @@
           "record_bytes": 116,
           "output": "caller20 ++ source48 ++ target48"
         }
-      ]
+      ],
+      "domain": "validators",
+      "reference_module": "forks/prague/validators/consolidations.py"
     },
     {
       "name": "deposit",
@@ -150,7 +158,9 @@
           "input": "bytes4",
           "output": "ABI bool"
         }
-      ]
+      ],
+      "domain": "validators",
+      "reference_module": "forks/muir_glacier/validators/deposit.py"
     },
     {
       "name": "builder_deposits",
@@ -158,14 +168,15 @@
       "address": "0x0000bff46984e3725691fa540a8c7589300d8282",
       "forks": [],
       "status": "deployed at inventory snapshot; future system-hook activation not selected",
-      "reference_module": "forks/amsterdam/builder_deposits.py",
+      "reference_module": "forks/amsterdam/builders/deposits.py",
       "operations": [
         {
           "name": "execute",
           "input_bytes": 184,
           "dispatch": "public empty fee query / raw request / privileged system drain"
         }
-      ]
+      ],
+      "domain": "builders"
     },
     {
       "name": "builder_exits",
@@ -173,14 +184,15 @@
       "address": "0x000064d678505ad48f8ccb093bc65613800e8282",
       "forks": [],
       "status": "deployed at inventory snapshot; future system-hook activation not selected",
-      "reference_module": "forks/amsterdam/builder_exits.py",
+      "reference_module": "forks/amsterdam/builders/exits.py",
       "operations": [
         {
           "name": "execute",
           "input_bytes": 48,
           "dispatch": "public empty fee query / raw request / privileged system drain"
         }
-      ]
+      ],
+      "domain": "builders"
     }
   ],
   "infrastructure": [
@@ -188,10 +200,11 @@
       "name": "factory",
       "eip": 7997,
       "address": "0x4e59b44847b379578588920ca78fbf26c0b4956c",
-      "executor": "forks/prague/factory.py:execute(Evm)",
+      "executor": "forks/prague/deployment/factory.py:execute(Evm)",
       "input": "salt32 ++ initcode",
       "output_bytes": 20,
-      "status": "deployed infrastructure, not a privileged system hook"
+      "status": "deployed infrastructure, not a privileged system hook",
+      "domain": "deployment"
     }
   ]
 }

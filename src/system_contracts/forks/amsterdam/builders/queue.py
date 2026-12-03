@@ -1,21 +1,18 @@
-"""Queue mechanics shared by the original Prague request contracts.
+"""Queue mechanics shared by EIP-8282 builder contract references.
 
-Each account owns its own fee state and FIFO. Slots 0/1 track excess demand and
-requests admitted in the block; 2/3 are head/tail indices. Records begin at 4,
-with contract-specific fixed strides. Draining advances indices without erasing
-old record slots. The per-block drain bound is not a total queue capacity.
+Slots 0/1 hold excess demand and current-block admissions; 2/3 hold head/tail.
+Fixed-stride records start at 4. Builder deposit records contain only payload;
+exit records additionally prefix the EL caller. Drained storage is retained.
 
-Fees price demand using integer exponential approximation, independently of
-gas.
-All-ones excess inhibits public admission until privileged processing clears
-it.
-Unlike the later builder queues, the public fee here depends only on excess,
-not on the count accumulated so far in the same block.
+Unlike the original Prague queues, fees include current-block admissions above
+target. Privileged nonempty input inhibits new public requests while still
+draining old ones; empty input re-enables an inhibited queue. Inhibition is not
+an account-code replacement and does not discard pending records.
 """
 
 from ethereum.forks.prague.vm import Evm
 
-from ...primitives import (
+from ....primitives import (
     WORD_MODULUS,
     emit_log,
     read_storage,
@@ -47,30 +44,41 @@ def fake_exponential(numerator: int) -> int:
     return output // FEE_UPDATE_FRACTION
 
 
-def get_fee(evm: Evm) -> int:
+def get_fee(evm: Evm, target: int) -> int:
     """Return the current fee or reject an inhibited request queue."""
     excess = read_storage(evm, EXCESS_SLOT)
     require(excess != INHIBITOR, "queue inhibited")
-    return fake_exponential(excess)
+    count = read_storage(evm, COUNT_SLOT)
+    effective = (excess + max(0, count - target)) % WORD_MODULUS
+    return fake_exponential(effective)
 
 
-def enqueue(evm: Evm, payload: bytes, slots_per_request: int) -> None:
-    """Append the caller and raw payload to consecutive storage slots."""
+def enqueue(
+    evm: Evm, payload: bytes, slots_per_request: int, *, caller: bool
+) -> None:
+    """Append raw payload and, for exits, the caller to consecutive slots."""
     tail = read_storage(evm, TAIL_SLOT)
     slot = QUEUE_OFFSET + tail * slots_per_request
     write_storage(evm, COUNT_SLOT, read_storage(evm, COUNT_SLOT) + 1)
-    write_storage(evm, slot, int.from_bytes(evm.message.caller, "big"))
-    for offset in range(slots_per_request - 1):
+    if caller:
+        write_storage(evm, slot, int.from_bytes(evm.message.caller, "big"))
+    start = 1 if caller else 0
+    for offset in range(slots_per_request - start):
         chunk = payload[offset * 32 : (offset + 1) * 32]
         write_storage(
-            evm, slot + 1 + offset, int.from_bytes(chunk.ljust(32, b"\0"))
+            evm, slot + start + offset, int.from_bytes(chunk.ljust(32, b"\0"))
         )
     write_storage(evm, TAIL_SLOT, tail + 1)
-    emit_log(evm, bytes(evm.message.caller) + payload)
+    emit_log(evm, (bytes(evm.message.caller) if caller else b"") + payload)
 
 
 def dequeue(
-    evm: Evm, slots_per_request: int, maximum: int, payload_size: int
+    evm: Evm,
+    slots_per_request: int,
+    maximum: int,
+    payload_size: int,
+    *,
+    caller: bool,
 ) -> list[bytes]:
     """Drain a bounded FIFO batch, preserving stale slots as bytecode does."""
     head = read_storage(evm, HEAD_SLOT)
@@ -79,13 +87,13 @@ def dequeue(
     records = []
     for index in range(count):
         slot = QUEUE_OFFSET + (head + index) * slots_per_request
-        caller = word(read_storage(evm, slot))[-20:]
+        source = word(read_storage(evm, slot))[-20:] if caller else b""
+        start = 1 if caller else 0
         payload = b"".join(
             word(read_storage(evm, slot + offset))
-            for offset in range(1, slots_per_request)
+            for offset in range(start, slots_per_request)
         )[:payload_size]
-        records.append(caller + payload)
-    # Reset indices only when fully drained; stale record words remain stored.
+        records.append(source + payload)
     new_head = (head + count) % WORD_MODULUS
     if new_head == tail:
         write_storage(evm, HEAD_SLOT, 0)
@@ -98,9 +106,13 @@ def dequeue(
 def finish_block(evm: Evm, target: int) -> None:
     """Update excess and reset count after the system drain."""
     excess = read_storage(evm, EXCESS_SLOT)
-    # The deployment inhibitor is a sentinel, not a huge fee to exponentiate.
-    if excess == INHIBITOR:
-        excess = 0
-    total = (excess + read_storage(evm, COUNT_SLOT)) % WORD_MODULUS
-    write_storage(evm, EXCESS_SLOT, max(0, total - target))
+    # Nonempty system input closes admission without losing the FIFO backlog.
+    if evm.message.data:
+        updated = INHIBITOR
+    elif excess == INHIBITOR:
+        updated = 0
+    else:
+        total = (excess + read_storage(evm, COUNT_SLOT)) % WORD_MODULUS
+        updated = max(0, total - target)
+    write_storage(evm, EXCESS_SLOT, updated)
     write_storage(evm, COUNT_SLOT, 0)

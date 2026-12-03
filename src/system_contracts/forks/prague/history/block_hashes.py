@@ -12,7 +12,7 @@ the range check alone does not prove a pre-activation hash was populated.
 from ethereum.forks.prague.vm import Evm
 from ethereum.state import Address
 
-from ...primitives import (
+from ....primitives import (
     SYSTEM_ADDRESS,
     calldata_word,
     read_storage,

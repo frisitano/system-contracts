@@ -15,7 +15,7 @@ from ethereum.state import EMPTY_CODE_HASH, Account
 from ethereum_types.bytes import Bytes32
 from ethereum_types.numeric import U64, U256, Uint
 
-from system_contracts.forks.prague import factory
+from system_contracts.forks.prague.deployment import factory
 
 from .conftest import USER, new_state
 from .helpers import Call

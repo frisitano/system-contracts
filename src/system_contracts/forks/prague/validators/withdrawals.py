@@ -14,7 +14,7 @@ amount. The EL contract retains attached value, including overpayment. Its raw
 from ethereum.forks.prague.vm import Evm
 from ethereum.state import Address
 
-from ...primitives import SYSTEM_ADDRESS, require, word
+from ....primitives import SYSTEM_ADDRESS, require, word
 from .queue import dequeue, enqueue, finish_block, get_fee
 
 ADDRESS = Address(bytes.fromhex("00000961ef480eb55e80d19ad83579a64c007002"))

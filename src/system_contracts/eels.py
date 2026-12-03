@@ -31,9 +31,11 @@ from ethereum.forks.prague.vm.precompiled_contracts.mapping import (
 from ethereum.state import Address
 
 from .bytecode import CODE
-from .forks.cancun import beacon_roots
-from .forks.muir_glacier import deposit
-from .forks.prague import consolidations, factory, history, withdrawals
+from .forks.cancun.history import beacon_roots
+from .forks.muir_glacier.validators import deposit
+from .forks.prague.deployment import factory
+from .forks.prague.history import block_hashes as history
+from .forks.prague.validators import consolidations, withdrawals
 from .runtime import Fork, Handler
 
 

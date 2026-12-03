@@ -10,8 +10,11 @@ from ethereum.state import EMPTY_CODE_HASH, Account
 from ethereum_types.numeric import U256, Uint
 
 from system_contracts import CONTRACTS, SYSTEM_ADDRESS, Fork
-from system_contracts.forks.amsterdam import builder_deposits, builder_exits
-from system_contracts.forks.amsterdam.queue import INHIBITOR
+from system_contracts.forks.amsterdam.builders import (
+    deposits as builder_deposits,
+)
+from system_contracts.forks.amsterdam.builders import exits as builder_exits
+from system_contracts.forks.amsterdam.builders.queue import INHIBITOR
 
 from .conftest import CODE, OTHER, USER, new_state
 from .evm import run_bytecode
@@ -29,7 +32,7 @@ def isolated_builder_dispatch(monkeypatch):
     assert that Amsterdam is live on mainnet.
     """
     for module in MODULES:
-        name = module.__name__.rsplit(".", 1)[-1]
+        name = "builder_" + module.__name__.rsplit(".", 1)[-1]
         code = bytes.fromhex(
             (FIXTURES.parents[1] / "bytecode" / f"{name}.hex").read_text()
         )

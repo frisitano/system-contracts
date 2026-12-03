@@ -15,13 +15,13 @@ contract interfaces, not JSON-RPC methods or a new wire ABI.
 
 | Contract | Reference | Routing |
 | --- | --- | --- |
-| Beacon roots, EIP-4788 | `forks/cancun/beacon_roots.py` | Cancun/Prague reference registry |
-| Validator deposit | `forks/muir_glacier/deposit.py` | Cancun/Prague reference registry |
-| History, EIP-2935 | `forks/prague/history.py` | Prague reference registry |
-| Withdrawal requests, EIP-7002 | `forks/prague/withdrawals.py` | Prague reference registry |
-| Consolidation requests, EIP-7251 | `forks/prague/consolidations.py` | Prague reference registry |
-| Builder deposits and exits, EIP-8282 | `forks/amsterdam/` | Explicit opt-in; no active Prague system hooks |
-| Deterministic factory, EIP-7997 | `forks/prague/factory.py` | Separate deployment infrastructure |
+| Beacon roots, EIP-4788 | `forks/cancun/history/beacon_roots.py` | Cancun/Prague reference registry |
+| Validator deposit | `forks/muir_glacier/validators/deposit.py` | Cancun/Prague reference registry |
+| History, EIP-2935 | `forks/prague/history/block_hashes.py` | Prague reference registry |
+| Withdrawal requests, EIP-7002 | `forks/prague/validators/withdrawals.py` | Prague reference registry |
+| Consolidation requests, EIP-7251 | `forks/prague/validators/consolidations.py` | Prague reference registry |
+| Builder deposits and exits, EIP-8282 | `forks/amsterdam/builders/` | Explicit opt-in; no active Prague system hooks |
+| Deterministic factory, EIP-7997 | `forks/prague/deployment/factory.py` | Separate deployment infrastructure |
 
 These cover the seven deployed consensus-facing bytecode contracts in our
 [fixed-block mainnet inventory](docs/inventory.md), plus the deterministic
@@ -38,6 +38,12 @@ Unchanged contracts have one definition under their deployment-era fork; later
 registries reuse it. Validator deposit was deployed during Muir Glacier on
 14 October 2020 ([Ethereum timeline](https://ethereum.org/ethereum-forks/#staking-deposit-contract-deployed)).
 Its source location does not add a complete Muir Glacier EVM execution profile.
+
+Contract definitions are grouped within each fork by responsibility:
+`validators` (deposits, withdrawals/exits, consolidations), `builders`,
+`history` (beacon roots and execution hashes), and `deployment` (factory).
+Queue helpers stay with their consumers. The proposed PQ exit stays separately
+under `drafts/validators`; grouping it does not imply deployment or activation.
 
 ## Bytecode
 
