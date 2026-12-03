@@ -24,7 +24,7 @@ from ethereum_types.bytes import Bytes32
 from ethereum_types.numeric import U64, U256, Uint
 
 from system_contracts import CONTRACTS, Fork
-from system_contracts.drafts.validators.pq_validator_exit import spec as pq
+from system_contracts.drafts.validators.pq_exit import spec as pq
 from system_contracts.eels import Contract, installed
 from system_contracts.primitives import SYSTEM_ADDRESS
 

@@ -9,7 +9,7 @@ from ethereum.state import Address
 from ethereum_types.bytes import Bytes32, Bytes48, Bytes96
 from ethereum_types.numeric import U64, U256
 
-from system_contracts.drafts.validators.pq_validator_exit.spec import (
+from system_contracts.drafts.validators.pq_exit.spec import (
     PQExitRequest,
 )
 from system_contracts.forks.amsterdam.builders.deposits.spec import (
