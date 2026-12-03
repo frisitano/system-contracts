@@ -39,3 +39,8 @@ follow_imports = "silent"
 
 [tool.setuptools.data-files]
 "share/system-contracts/bytecode" = ["bytecode/*.hex"]
+
+[tool.basedpyright]
+# Read EELS inline annotations without requiring separate stub files.
+useLibraryCodeForTypes = true
+reportMissingTypeStubs = false
