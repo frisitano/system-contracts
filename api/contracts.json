@@ -265,12 +265,15 @@
         }
       ],
       "epoch": "earliest valid CL epoch; uint64 little-endian",
-      "max_added_per_block": 16,
+      "max_added_per_block": null,
       "max_dequeued_per_call": 16,
-      "queue_slots_per_record": 6,
+      "queue_slots_per_record": 3,
       "source_basis_revision": "593b5927a228ccc59fcdff11a4934e50e52e0afc",
       "runtime": null,
-      "engine_api": "proposed record payload only; request envelope and CL integration not implemented"
+      "engine_api": "proposed record payload only; request envelope and CL integration not implemented",
+      "queue_header_slots": 4,
+      "target_per_block": 2,
+      "fee_policy": "count-inclusive dynamic quote; excess/count update on system call; no pre-fork fixed fee"
     }
   ],
   "dependencies": [

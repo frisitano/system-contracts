@@ -3,7 +3,7 @@
 XMSS basis: https://github.com/ethereum/leanxmss-evm-verifier/pull/14
 Pin: ethereum/leanxmss-evm-verifier@593b5927a228ccc59fcdff11a4934e50e52e0afc.
 
-The epoch-bearing v2 digest and tagged six-slot records are a local extension,
+The epoch-bearing v2 digest and registration-style FIFO are a local extension,
 not PR14 behavior or an activated Ethereum interface. Only XMSS exits are
 accepted. Signatures are checked at leaf 1 and omitted from queued records.
 The CL decides validator/key binding, eligibility, earliest-valid epoch and
@@ -20,22 +20,9 @@ from ethereum_types.bytes import Bytes4, Bytes32
 from ethereum_types.numeric import U64, U256
 
 from ....packed import PackedRecord
-from ....primitives import (
-    SYSTEM_ADDRESS,
-    emit_log,
-    read_storage,
-    require,
-    word,
-    write_storage,
-)
-from ....utils.fees import counted_excess, decayed_excess, fake_exponential
-from ....utils.queue import (
-    advance_head,
-    batch_slots,
-    read_words,
-    record_slot,
-    write_words,
-)
+from ....primitives import SYSTEM_ADDRESS, require, word
+from ....utils.fees import finish_block, get_fee
+from ....utils.queue import dequeue, enqueue
 from ...leanxmss.spec import verify as verify_xmss_default
 from ...leanxmss.types import SIGNATURE_LENGTH, XmssSignature, XmssVerifier
 
@@ -45,15 +32,9 @@ INPUT_LENGTH = 48
 REQUEST_LENGTH = INPUT_LENGTH + SIGNATURE_LENGTH
 XMSS_SCHEME = 1
 XMSS_CALLDATA_LENGTH = 1 + REQUEST_LENGTH
-EXCESS_SLOT, COUNT_SLOT, HEAD_SLOT, TAIL_SLOT, LAST_BLOCK_SLOT = (
-    U256(index) for index in range(5)
-)
-QUEUE_OFFSET = U256(5)
-# Retain the XMSS layout: caller, tag and four padded payload words.
-SLOTS_PER_REQUEST = U256(6)
-EXCESS_INHIBITOR = U256.MAX_VALUE
+# Four common queue headers; caller plus two words of epoch/index/key.
+SLOTS_PER_REQUEST = U256(3)
 TARGET_REQUESTS_PER_BLOCK = 2
-MAX_REQUESTS_ADDED_PER_BLOCK = 16
 MAX_REQUESTS_PER_BLOCK = 16
 SOURCE_REVISION = "593b5927a228ccc59fcdff11a4934e50e52e0afc"
 
@@ -112,38 +93,14 @@ def check_signature(
     return decoded
 
 
-def fee_state(evm: Evm) -> tuple[U256, U256]:
-    """Read admission fee state, decaying excess across elapsed blocks."""
-    excess: U256 = read_storage(evm, EXCESS_SLOT)
-    require(excess != EXCESS_INHIBITOR, "queue inhibited")
-    count: U256 = read_storage(evm, COUNT_SLOT)
-    last_block: U256 = read_storage(evm, LAST_BLOCK_SLOT)
-    if U256(evm.message.block_env.number) != last_block:
-        elapsed: U256 = U256(evm.message.block_env.number).wrapping_sub(
-            last_block
-        )
-        decay: U256 = U256(TARGET_REQUESTS_PER_BLOCK).wrapping_mul(elapsed)
-        excess = decayed_excess(excess, count, decay)
-        count = U256(0)
-    return excess, count
-
-
-def request_fee(excess: U256, count: U256) -> U256:
-    """Compute the source contract's word-arithmetic exponential fee."""
-    return fake_exponential(
-        counted_excess(excess, count, TARGET_REQUESTS_PER_BLOCK)
-    )
-
-
 def add_exit_request(
     evm: Evm, chain_id: U256, verify_xmss: XmssVerifier
 ) -> bytes:
     """Queue an EL-verified XMSS exit identity."""
-    excess, count = fee_state(evm)
-    require(evm.message.value >= request_fee(excess, count), "fee")
-    require(count < U256(MAX_REQUESTS_ADDED_PER_BLOCK), "block limit")
+    fee: U256 = get_fee(evm, TARGET_REQUESTS_PER_BLOCK)
+    require(evm.message.value >= fee, "fee")
 
-    # A tag selects the exact wire schema; it is never part of either digest.
+    # The fixed wire tag is not part of the signed digest.
     data: bytes = evm.message.data
     require(bool(data), "missing exit scheme")
     scheme = U256(data[0])
@@ -157,56 +114,24 @@ def add_exit_request(
         xmss_input.public_key,
     )
 
-    # The typed output adds relayer metadata; storage keeps its caller word
-    # separate from the payload words, preserving the existing queue layout.
-    encoded_record: bytes = record.encode(byteorder="little")
-    payload: bytes = encoded_record[20:]
-
-    # The FIFO retains only verified XMSS identity, never the signature.
-    tail: U256 = read_storage(evm, TAIL_SLOT)
-    slot: U256 = record_slot(tail, int(SLOTS_PER_REQUEST), QUEUE_OFFSET)
-
-    # This older draft records the admission block for elapsed-block decay.
-    write_storage(evm, EXCESS_SLOT, excess)
-    write_storage(evm, COUNT_SLOT, count.wrapping_add(U256(1)))
-    write_storage(evm, LAST_BLOCK_SLOT, U256(evm.message.block_env.number))
-    write_storage(evm, slot, U256.from_be_bytes(evm.message.caller))
-    write_storage(evm, slot.wrapping_add(U256(1)), scheme)
-    write_words(evm, slot.wrapping_add(U256(2)), payload, 4)
-    emit_log(evm, bytes((int(scheme),)) + encoded_record)
-    write_storage(evm, TAIL_SLOT, tail.wrapping_add(U256(1)))
+    # Wire tag is not stored: every queued record is an XMSS exit identity.
+    payload: bytes = record.encode(byteorder="little")[20:]
+    enqueue(
+        evm,
+        payload,
+        int(SLOTS_PER_REQUEST),
+        log_prefix=bytes((XMSS_SCHEME,)),
+    )
     return b""
 
 
 def process_system_call(evm: Evm) -> bytes:
-    """Drain FIFO records, then set or clear admission inhibition."""
-    head, tail, slots = batch_slots(
-        evm, int(SLOTS_PER_REQUEST), MAX_REQUESTS_PER_BLOCK, QUEUE_OFFSET
+    """Drain fixed XMSS records and update the common per-block fee state."""
+    records: list[bytes] = dequeue(
+        evm, int(SLOTS_PER_REQUEST), MAX_REQUESTS_PER_BLOCK, INPUT_LENGTH
     )
-    records: list[bytes] = []
-    for slot in slots:
-        # Reject unsupported stored tags instead of forwarding BLS records.
-        scheme: U256 = read_storage(evm, slot.wrapping_add(U256(1)))
-        require(scheme == U256(XMSS_SCHEME), "bad queue tag")
-        payload: bytes = read_words(
-            evm, slot.wrapping_add(U256(2)), 4, INPUT_LENGTH
-        )
-        body: bytes = word(read_storage(evm, slot))[-20:] + payload
-        record = XMSSExitRecord.decode(body, byteorder="little")
-        records.append(
-            bytes((int(scheme),)) + record.encode(byteorder="little")
-        )
-
-    # Retain old record slots, resetting indices only after a complete drain.
-    advance_head(evm, head, tail, U256(len(slots)))
-
-    # Inhibition changes future admission, not records returned by this drain.
-    if evm.message.data:
-        write_storage(evm, EXCESS_SLOT, EXCESS_INHIBITOR)
-    elif read_storage(evm, EXCESS_SLOT) == EXCESS_INHIBITOR:
-        write_storage(evm, EXCESS_SLOT, U256(0))
-        write_storage(evm, COUNT_SLOT, U256(0))
-    return b"".join(records)
+    finish_block(evm, TARGET_REQUESTS_PER_BLOCK)
+    return b"".join(bytes((XMSS_SCHEME,)) + record for record in records)
 
 
 def execute(evm: Evm, verify_xmss: XmssVerifier = verify_xmss_default) -> None:
@@ -218,9 +143,9 @@ def execute(evm: Evm, verify_xmss: XmssVerifier = verify_xmss_default) -> None:
 
     # Empty public input queries pricing without changing queue state.
     if not evm.message.data:
-        excess, count = fee_state(evm)
+        fee: U256 = get_fee(evm, TARGET_REQUESTS_PER_BLOCK)
         require(evm.message.value == 0, "fee query cannot receive value")
-        evm.output = word(request_fee(excess, count))
+        evm.output = word(fee)
         return
 
     # Only the nonempty public path can admit a signed request.

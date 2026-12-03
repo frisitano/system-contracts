@@ -27,6 +27,7 @@ from system_contracts import CONTRACTS, Fork
 from system_contracts.drafts.validators.pq_exit import spec as pq
 from system_contracts.eels import Contract, installed
 from system_contracts.primitives import SYSTEM_ADDRESS
+from system_contracts.utils import fees, queue
 
 from .conftest import CODE, OTHER, USER, new_state
 from .helpers import Call, message_for, word
@@ -119,11 +120,10 @@ def test_admission_layout_log_relay_and_replay():
         == bytes((pq.XMSS_SCHEME,)) + bytes(USER) + data[1:49]
     )
     assert len(result.logs[0].data) == 69
-    assert load(state, 1) == 1 and load(state, 3) == 1 and load(state, 4) == 1
-    assert load(state, 5) == int.from_bytes(USER, "big")
-    assert load(state, 6) == pq.XMSS_SCHEME
-    assert word(load(state, 7)) == data[1:33]
-    assert word(load(state, 8)) == data[33:49].ljust(32, b"\0")
+    assert load(state, 1) == 1 and load(state, 3) == 1
+    assert load(state, 4) == int.from_bytes(USER, "big")
+    assert word(load(state, 5)) == data[1:33]
+    assert word(load(state, 6)) == data[33:49].ljust(32, b"\0")
     # Relay/replay is allowed; CL key and eligibility checks are separate.
     assert run(state, data, caller=OTHER, value=1).error is None
     drained = run(state, caller=SYSTEM_ADDRESS)
@@ -184,11 +184,12 @@ def test_inhibit_drain_reenable_and_fee_decay():
     data = request()
     for _ in range(16):
         assert run(state, data, value=10).error is None
-    assert isinstance(run(state, data, value=10).error, Revert)
-    assert run(state).return_data == word(pq.request_fee(U256(0), U256(16)))
+    assert run(state).return_data == word(
+        fees.fake_exponential(fees.counted_excess(U256(0), U256(16), 2))
+    )
     output = run(state, b"disable", caller=SYSTEM_ADDRESS)
     assert len(output.return_data) == 16 * 69
-    assert load(state, 0) == pq.EXCESS_INHIBITOR
+    assert load(state, 0) == fees.INHIBITOR
     assert isinstance(run(state).error, Revert)
     assert run(state, caller=SYSTEM_ADDRESS).error is None
     assert load(state, 0) == 0 and load(state, 1) == 0
@@ -197,12 +198,13 @@ def test_inhibit_drain_reenable_and_fee_decay():
     assert isinstance(run(state, value=1).error, Revert)
 
 
-def test_normal_system_call_does_not_reset_admission_fee_state():
+def test_system_call_updates_excess_and_resets_count():
     state = setup()
-    assert run(state, request(), value=1, block=10).error is None
+    store(state, fees.EXCESS_SLOT, 34)
+    store(state, queue.COUNT_SLOT, 16)
     assert run(state, caller=SYSTEM_ADDRESS, block=10).error is None
-    assert load(state, 1) == 1 and load(state, 4) == 10
-    assert run(state, block=11).return_data == word(1)
+    assert load(state, queue.COUNT_SLOT) == 0
+    assert load(state, fees.EXCESS_SLOT) == 48
 
 
 def test_static_and_unavailable_verifier_fail_closed():
@@ -254,20 +256,18 @@ def test_underpayment_reverts_before_verification_and_overpay_is_retained():
     assert get_account(state, USER).balance == initial_balance - 17
 
 
-def test_fee_rolls_forward_without_mutating_on_query():
+def test_fee_queries_do_not_decay_with_elapsed_blocks_or_write():
     state = setup()
-    store(state, pq.EXCESS_SLOT, 34)
-    store(state, pq.COUNT_SLOT, 16)
-    store(state, pq.LAST_BLOCK_SLOT, 10)
+    store(state, fees.EXCESS_SLOT, 34)
+    store(state, queue.COUNT_SLOT, 16)
     before = copy_tx_state(state)
-    # A read at block 12 decays (34 + 16) by 2 * 2, but writes nothing.
-    fee = pq.request_fee(U256(46), U256(0))
+    fee = fees.fake_exponential(U256(48))
     assert run(state, block=12).return_data == word(fee)
+    assert run(state, block=120).return_data == word(fee)
     assert state == before
-    assert run(state, request(), value=fee, block=12).error is None
-    assert load(state, pq.EXCESS_SLOT) == 46
-    assert load(state, pq.COUNT_SLOT) == 1
-    assert load(state, pq.LAST_BLOCK_SLOT) == 12
+    assert run(state, request(), value=fee, block=120).error is None
+    assert load(state, fees.EXCESS_SLOT) == 34
+    assert load(state, queue.COUNT_SLOT) == 17
 
 
 def test_fifo_drains_at_most_16_and_retains_remaining_request():
@@ -275,18 +275,18 @@ def test_fifo_drains_at_most_16_and_retains_remaining_request():
     first, second = request(0), request(1)
     for _ in range(16):
         assert run(state, first, value=100, block=1).error is None
-    assert run(state, second, caller=OTHER, value=100, block=2).error is None
+    assert run(state, second, caller=OTHER, value=100, block=1).error is None
     drained = run(state, caller=SYSTEM_ADDRESS, block=2)
     assert (
         drained.return_data
         == (bytes((pq.XMSS_SCHEME,)) + bytes(USER) + first[1:49]) * 16
     )
-    assert load(state, pq.HEAD_SLOT) == 16
-    assert load(state, pq.TAIL_SLOT) == 17
+    assert load(state, queue.HEAD_SLOT) == 16
+    assert load(state, queue.TAIL_SLOT) == 17
     assert run(state, caller=SYSTEM_ADDRESS, block=2).return_data == (
         bytes((pq.XMSS_SCHEME,)) + bytes(OTHER) + second[1:49]
     )
-    assert load(state, pq.HEAD_SLOT) == load(state, pq.TAIL_SLOT) == 0
+    assert load(state, queue.HEAD_SLOT) == load(state, queue.TAIL_SLOT) == 0
 
 
 def test_leaf_rejected_before_verifier_even_if_callback_accepts():
@@ -322,3 +322,8 @@ def test_default_python_dependency_verifies_generated_leaf_one_exit():
         result.logs[0].data
         == bytes((pq.XMSS_SCHEME,)) + bytes(USER) + request()[1:49]
     )
+
+
+def test_shared_enqueue_and_drain_are_used():
+    assert pq.enqueue is queue.enqueue
+    assert pq.dequeue is queue.dequeue

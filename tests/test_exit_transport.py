@@ -11,6 +11,7 @@ from ethereum_types.numeric import U64
 
 from system_contracts.drafts.validators.pq_exit import spec as pq
 from system_contracts.primitives import SYSTEM_ADDRESS
+from system_contracts.utils import queue
 
 from .conftest import CODE, OTHER, USER
 from .test_pq_exit import ADDRESS, load, request, run, setup
@@ -129,15 +130,17 @@ def test_xmss_fifo_preserves_source_through_bounded_drains():
         assert run(state, data, caller=caller, value=100).error is None
         payload = data[1:49]
         expected.append(data[:1] + bytes(caller) + payload)
-    assert isinstance(run(state, request(), value=100).error, Revert)
     assert run(state, request(1), value=100, block=2).error is None
     first = run(state, caller=SYSTEM_ADDRESS, block=2).return_data
     assert split_records(first) == expected
-    assert load(state, pq.HEAD_SLOT) == 16 and load(state, pq.TAIL_SLOT) == 17
+    assert (
+        load(state, queue.HEAD_SLOT) == 16
+        and load(state, queue.TAIL_SLOT) == 17
+    )
     assert split_records(
         run(state, caller=SYSTEM_ADDRESS, block=2).return_data
     ) == [bytes((pq.XMSS_SCHEME,)) + bytes(USER) + request(1)[1:49]]
-    assert load(state, pq.HEAD_SLOT) == load(state, pq.TAIL_SLOT) == 0
+    assert load(state, queue.HEAD_SLOT) == load(state, queue.TAIL_SLOT) == 0
 
 
 def test_inhibition_applies_to_xmss():
@@ -146,21 +149,5 @@ def test_inhibition_applies_to_xmss():
     assert run(state, request(), value=1).error is None
     inhibited = run(state, b"disable", caller=SYSTEM_ADDRESS)
     assert len(split_records(inhibited.return_data)) == 2
-    assert isinstance(run(state, request(), value=100).error, Revert)
-    assert isinstance(run(state, request(), value=100).error, Revert)
     assert run(state, caller=SYSTEM_ADDRESS).error is None
     assert run(state, request(), value=1).error is None
-
-
-def test_old_bls_queue_record_cannot_be_forwarded():
-    from .test_pq_exit import store
-
-    state = setup()
-    store(state, pq.TAIL_SLOT, 1)
-    store(state, pq.QUEUE_OFFSET, int.from_bytes(USER, "big"))
-    store(state, int(pq.QUEUE_OFFSET) + 1, 0)
-    before = copy_tx_state(state)
-    result = run(state, caller=SYSTEM_ADDRESS)
-    assert isinstance(result.error, Revert)
-    assert not result.logs
-    assert state == before

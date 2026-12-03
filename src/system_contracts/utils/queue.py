@@ -2,7 +2,7 @@
 
 Contracts retain their own fee/verification rules and write order. These
 helpers never choose a fee policy or erase stale record storage. Offset4 is
-used by deployed request queues; the exit draft explicitly selects offset5.
+used by the deployed request queues and the aligned PQ exit draft.
 """
 
 from ethereum.forks.prague.vm import Evm
@@ -65,7 +65,12 @@ def advance_head(evm: Evm, head: U256, tail: U256, count: U256) -> None:
 
 
 def enqueue(
-    evm: Evm, payload: bytes, slots_per_request: int, *, caller: bool = True
+    evm: Evm,
+    payload: bytes,
+    slots_per_request: int,
+    *,
+    caller: bool = True,
+    log_prefix: bytes = b"",
 ) -> None:
     """Count an admission, append its fixed record, publish tail and log."""
     tail: U256 = read_storage(evm, TAIL_SLOT)
@@ -80,7 +85,10 @@ def enqueue(
         evm, slot.wrapping_add(U256(start)), payload, slots_per_request - start
     )
     write_storage(evm, TAIL_SLOT, tail.wrapping_add(U256(1)))
-    emit_log(evm, (bytes(evm.message.caller) if caller else b"") + payload)
+    emit_log(
+        evm,
+        log_prefix + (bytes(evm.message.caller) if caller else b"") + payload,
+    )
 
 
 def dequeue(

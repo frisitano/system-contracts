@@ -88,6 +88,7 @@ Contract packages retain their `spec.py` and contract-specific request schemas.
 Reused XMSS widths, signature type and verifier callback live in
 `drafts/leanxmss/types.py`. Shared FIFO packing/cursors live in `utils/queue.py`,
 and shared word-based exponential arithmetic lives in `utils/fees.py`.
-Prague and Amsterdam fee policies remain separate: inhibition, admission
-counting and block updates differ. `drafts/registration.py` shares the two
+Prague retains its excess-only quote. Amsterdam builders and the exit draft
+share count-inclusive quotes and system-call updates; registration adds its
+pre-fork fixed-fee policy. `drafts/registration.py` shares the two
 registration contracts’ proof binding and fee/system-call policy.

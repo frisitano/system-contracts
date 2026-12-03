@@ -5,7 +5,11 @@ withdrawal, consolidation, builder and PQ specifications. Sentinels, targets,
 counting and timing rules stay in the relevant fork/domain policy modules.
 """
 
+from ethereum.forks.prague.vm import Evm
 from ethereum_types.numeric import U256
+
+from ..primitives import read_storage, require, write_storage
+from .queue import COUNT_SLOT
 
 EXCESS_SLOT = U256(0)
 INHIBITOR = U256.MAX_VALUE
@@ -37,3 +41,29 @@ def decayed_excess(excess: U256, count: U256, decay: U256) -> U256:
     """Wrap the demand sum, then clamp subtraction at zero."""
     total: U256 = excess.wrapping_add(count)
     return total - decay if total > decay else U256(0)
+
+
+def get_fee(evm: Evm, target: int) -> U256:
+    """Quote count-inclusive dynamic pricing without changing state."""
+    excess: U256 = read_storage(evm, EXCESS_SLOT)
+    require(excess != INHIBITOR, "queue inhibited")
+    return fake_exponential(
+        counted_excess(excess, read_storage(evm, COUNT_SLOT), target)
+    )
+
+
+def finish_block(
+    evm: Evm, target: int, *, reset_threshold: U256 = INHIBITOR
+) -> None:
+    """Update demand on system processing; clear selected startup sentinels."""
+    excess: U256 = read_storage(evm, EXCESS_SLOT)
+    if evm.message.data:
+        updated: U256 = INHIBITOR
+    elif excess >= reset_threshold:
+        updated = U256(0)
+    else:
+        updated = decayed_excess(
+            excess, read_storage(evm, COUNT_SLOT), U256(target)
+        )
+    write_storage(evm, EXCESS_SLOT, updated)
+    write_storage(evm, COUNT_SLOT, U256(0))

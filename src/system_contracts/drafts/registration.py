@@ -9,13 +9,13 @@ from ethereum.forks.prague.vm import Evm
 from ethereum_types.bytes import Bytes4, Bytes32, Bytes48
 from ethereum_types.numeric import U256
 
-from ..primitives import read_storage, require, word, write_storage
+from ..primitives import read_storage, require, word
 from ..utils.fees import (
     EXCESS_SLOT,
     INHIBITOR,
     counted_excess,
-    decayed_excess,
     fake_exponential,
+    finish_block,
 )
 from ..utils.queue import COUNT_SLOT, dequeue
 from .leanxmss.types import XmssSignature, XmssVerifier
@@ -69,15 +69,5 @@ def process_system_call(
 ) -> bytes:
     """Drain role-sized records and advance the shared registration policy."""
     records: list[bytes] = dequeue(evm, slots, maximum, payload_length)
-    excess: U256 = read_storage(evm, EXCESS_SLOT)
-    if evm.message.data:
-        updated: U256 = INHIBITOR
-    elif excess >= PRE_FORK:
-        updated = U256(0)
-    else:
-        updated = decayed_excess(
-            excess, read_storage(evm, COUNT_SLOT), U256(target)
-        )
-    write_storage(evm, EXCESS_SLOT, updated)
-    write_storage(evm, COUNT_SLOT, U256(0))
+    finish_block(evm, target, reset_threshold=PRE_FORK)
     return b"".join(records)

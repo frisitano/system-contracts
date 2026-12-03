@@ -3,7 +3,7 @@
   "xmss_basis": {
     "repository": "https://github.com/ethereum/leanxmss-evm-verifier",
     "revision": "593b5927a228ccc59fcdff11a4934e50e52e0afc",
-    "note": "v1 format retained only in legacy fixtures/history; local v2 changes digest/wire/queue"
+    "note": "v1 format retained only in legacy fixtures/history; local v2 changes digest/wire/queue; FIFO now follows registration-style four-header/system-call updates"
   },
   "xmss_v2_fixture": {
     "path": "pq_exit_epoch_vectors.json",

@@ -56,19 +56,26 @@ and explicit legacy rejection tests.
 
 ## FIFO and pricing
 
-Fee headers remain at slots 0..4: excess, count, head, tail, last-admission block.
-The target remains 2, with at most 16 admissions per block and 16 records drained
-per system call. Lazy elapsed-block fee decay, read-only fee queries, retained
-overpayment and inhibition are unchanged. Normal system drains do not reset
-uninhibited fee state. Nonempty system input inhibits; an empty call re-enables
-an inhibited queue and resets its count.
+The exit now reuses the registration FIFO: slots 0..3 contain excess, count,
+head and tail. Records begin at `4 + 3*i`: one caller word plus two padded
+words of epoch/index/key. There is no stored scheme tag or last-block header;
+the fixed XMSS wire tag is added to logs/output. Shared enqueue/dequeue handle
+word packing, counts and cursors. Verification and CL boundaries stay local.
 
-The existing XMSS storage layout remains six slots at `5 + 6*i`: caller, tag,
-then four padded payload words containing epoch/index/key (48 bytes). The last
-two words are zero. Keeping the layout preserves existing XMSS records; records
-with any other stored tag revert the drain atomically. A mixed queue containing
-old BLS records must be cleared or migrated separately before use; no migration
-is implemented. This is not a deployed-state upgrade.
+Dynamic pricing includes admissions above target. System calls update excess
+as `max(excess + count - target, 0)` using word arithmetic and reset count.
+Queries never mutate or decay state based on elapsed block numbers. Nonempty
+system input inhibits admission; an empty system call clears inhibition.
+The target remains 2 and each drain returns at most 16 records. As with
+registration there is no separate admission-count cap; gas and fees constrain
+inclusion. The 16-record drain limit is distinct from queue capacity.
+
+Preregistration’s fixed pre-fork fee/sentinel is not used for exits. Common fee
+mechanics are shared, with registration retaining its own startup policy.
+This intentionally changes the local exit draft from PR14’s older fee/layout
+rules. Any prior populated exit queue requires separate migration or fresh
+state, including XMSS-only six-slot queues. No migration or deployed-state
+upgrade is implemented; old storage cannot be interpreted with the new layout.
 
 System output concatenates fixed 69-byte records in FIFO order. The tag is not
 an allocated EIP-7685 prefix. Head/tail reset only when empty; stale words remain.
@@ -76,8 +83,8 @@ EELS owns value transfer, journals, static-write errors and rollback.
 
 ## Evidence and limits
 
-Tests cover rejection of removed BLS calls and stored tags, exact widths, XMSS
-v2 epoch/index/key/chain binding, bounded FIFO drains, fees, inhibition and
+Tests cover rejection of removed BLS calls, exact widths, XMSS
+v2 epoch/index/key/chain binding, bounded FIFO drains, system-call fee updates, lack of a fixed admission cap, inhibition and
 rollback. Fresh test-key fixtures remain unchanged; pins are recorded in
 `tests/fixtures/xmss_exit_sources.json`. Original PR14 vectors remain only for
 legacy rejection. No matching v2 runtime exists, so these are semantic/state
