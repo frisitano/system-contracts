@@ -48,7 +48,7 @@ an exit already applied. Signers must not generate multiple signatures at leaf 1
 and sets `evm.output`. The chain ID comes from
 `evm.message.block_env.chain_id`; caller, calldata, value, block number and
 static mode likewise come from the frame. Verification defaults to the tested
-[Python leanXMSS dependency](../contracts/leanxmss.md); an explicit
+[Python leanXMSS dependency](leanxmss.md); an explicit
 `verify_xmss(public_key, message, signature)` override remains supported.
 Host exceptions propagate and false results revert. This is not a formally
 verified or production native implementation.

@@ -40,7 +40,7 @@ The CL's additional eligibility, replacement and migration rules remain separate
 ## State transitions
 
 `drafts/validators/pq_validator_registration/spec.py` accepts an actual EELS
-`Evm` frame. It defaults to the [leanXMSS Python dependency](../contracts/leanxmss.md)
+`Evm` frame. It defaults to the [leanXMSS Python dependency](leanxmss.md)
 with its leaf-zero policy; an explicit verifier override remains available.
 False results revert and host failures propagate. Exact input width, fee and
 leaf checks precede cryptographic verification. The upstream bytecode inlines

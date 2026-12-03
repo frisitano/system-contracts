@@ -1,6 +1,6 @@
 # leanXMSS cryptographic dependency
 
-`cryptography/leanxmss` is a separate specification package containing
+`drafts/leanxmss` is a separate specification package containing
 `spec.py` and `runtime.hex`. It represents a dependency of the PQ contracts,
 not an independently deployed mainnet precompile or system contract. No address
 is allocated and nothing is added to active fork dispatch.

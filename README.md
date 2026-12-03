@@ -34,7 +34,7 @@ The [PQ voluntary-exit draft](docs/drafts/pq-validator-exit.md) and
 [PQ validator preregistration draft](docs/drafts/pq-validator-registration.md)
 are opt-in,
 separate from deployed coverage. Both use the tested Python
-[leanXMSS dependency](docs/contracts/leanxmss.md), with explicit overrides.
+[leanXMSS dependency](docs/drafts/leanxmss.md), with explicit overrides.
 Its separate runtime is an upstream test wrapper, not a deployed contract.
 
 Unchanged contracts have one definition under their deployment-era fork; later

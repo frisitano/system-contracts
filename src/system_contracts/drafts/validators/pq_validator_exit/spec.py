@@ -22,7 +22,6 @@ from ethereum.forks.prague.vm import Evm
 from ethereum_types.bytes import Bytes4, Bytes32, FixedBytes
 from ethereum_types.numeric import U64, U256
 
-from ....cryptography.leanxmss.spec import verify as verify_xmss_default
 from ....packed import PackedRecord
 from ....primitives import (
     SYSTEM_ADDRESS,
@@ -32,6 +31,7 @@ from ....primitives import (
     word,
     write_storage,
 )
+from ...leanxmss.spec import verify as verify_xmss_default
 
 # Callers may override the tested Python reference with another verifier.
 XmssVerifier = Callable[[bytes, bytes, bytes], bool]

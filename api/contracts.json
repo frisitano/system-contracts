@@ -225,7 +225,7 @@
       "input_bytes": 2516,
       "record_bytes": 132,
       "max_dequeued_per_call": 1024,
-      "verifier": "cryptography/leanxmss Python leaf-zero verifier; override supported",
+      "verifier": "drafts/leanxmss Python leaf-zero verifier; override supported",
       "source_revision": "032311a17d2478576c7711006380c3876cba534d",
       "runtime": "drafts/validators/pq_validator_registration/runtime.hex",
       "target_per_block": 512,
@@ -237,8 +237,8 @@
     {
       "name": "leanxmss",
       "status": "cryptographic dependency; not a deployed or registered system contract",
-      "reference_module": "cryptography/leanxmss/spec.py",
-      "runtime": "cryptography/leanxmss/runtime.hex",
+      "reference_module": "drafts/leanxmss/spec.py",
+      "runtime": "drafts/leanxmss/runtime.hex",
       "runtime_scope": "upstream leaf-zero-only test wrapper",
       "python_scope": "full two-layer verifier plus leaf-zero wrapper",
       "source_revision": "cf5af0a662371f748bee3e9d3111ff7c406b4219"

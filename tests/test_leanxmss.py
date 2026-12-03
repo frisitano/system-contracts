@@ -10,7 +10,7 @@ from ethereum.forks.prague.vm.exceptions import Revert
 from ethereum.state import Address
 
 from system_contracts import Fork
-from system_contracts.cryptography.leanxmss import spec as xmss
+from system_contracts.drafts.leanxmss import spec as xmss
 from system_contracts.eels import Contract, installed
 
 from .conftest import CODE, USER, new_state
@@ -21,7 +21,7 @@ VECTORS = json.loads(
 )["vectors"]
 ADDRESS = Address(b"\xcc" * 20)  # Test-only, not an allocated address.
 RUNTIME = bytes.fromhex(
-    files("system_contracts.cryptography.leanxmss")
+    files("system_contracts.drafts.leanxmss")
     .joinpath("runtime.hex")
     .read_text()
 )
@@ -65,7 +65,7 @@ def test_leaf_zero_entrypoint_matches_actual_runtime(vector, monkeypatch):
 
 
 def test_dependency_resources_are_not_a_mainnet_deployment():
-    resource = files("system_contracts.cryptography.leanxmss")
+    resource = files("system_contracts.drafts.leanxmss")
     assert resource.joinpath("spec.py").is_file()
     assert not resource.joinpath("interface.sol").is_file()
     assert len(RUNTIME) == 1038

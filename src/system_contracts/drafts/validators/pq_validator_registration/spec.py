@@ -24,9 +24,6 @@ from ethereum.forks.prague.vm import Evm
 from ethereum_types.bytes import Bytes4, Bytes32, Bytes48, Bytes64, FixedBytes
 from ethereum_types.numeric import U256
 
-from ....cryptography.leanxmss.spec import (
-    verify_leaf_zero as verify_xmss_default,
-)
 from ....forks.amsterdam.builders.queue import (
     dequeue,
     enqueue,
@@ -39,6 +36,9 @@ from ....primitives import (
     require,
     word,
     write_storage,
+)
+from ...leanxmss.spec import (
+    verify_leaf_zero as verify_xmss_default,
 )
 
 # Callers may override the tested Python reference with another verifier.
