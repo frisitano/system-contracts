@@ -69,3 +69,35 @@ def test_dependency_resources_are_not_a_mainnet_deployment():
     assert resource.joinpath("spec.py").is_file()
     assert not resource.joinpath("interface.sol").is_file()
     assert len(RUNTIME) == 1038
+
+
+def test_value_bearing_wrapper_call_retains_value_and_invalid_call_rolls_back(
+    monkeypatch,
+):
+    from ethereum.forks.prague.state_tracker import (
+        copy_tx_state,
+        get_account,
+    )
+    from ethereum_types.numeric import U256
+
+    monkeypatch.setitem(CODE, ADDRESS, RUNTIME)
+    state = new_state()
+    vector = next(
+        v for v in VECTORS if v["name"] == "verify_valid_first_leaf"
+    )["input"]
+    data = b"".join(
+        decode(vector[field])
+        for field in ("public_key", "message", "signature")
+    )
+    with installed(
+        Fork.PRAGUE, {ADDRESS: Contract(xmss.execute, RUNTIME)}, verify=True
+    ):
+        call = Call(ADDRESS, USER, data, value=U256(7))
+        result = interpreter.process_message_call(message_for(state, call))
+        assert result.error is None
+        assert get_account(state, ADDRESS).balance == 7
+        before = copy_tx_state(state)
+        invalid = Call(ADDRESS, USER, data[:-1], value=U256(9))
+        result = interpreter.process_message_call(message_for(state, invalid))
+        assert isinstance(result.error, Revert)
+        assert state == before
