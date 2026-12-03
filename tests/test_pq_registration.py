@@ -23,7 +23,10 @@ from ethereum.state import Address
 from ethereum_types.bytes import Bytes32, Bytes48
 from ethereum_types.numeric import U64, U256
 
+import system_contracts.fees as fees
+import system_contracts.queue as queue
 from system_contracts import CONTRACTS, Fork
+from system_contracts.drafts import registration as registration_policy
 from system_contracts.drafts.validators.pq_registration import (
     spec as pq,
 )
@@ -116,8 +119,8 @@ def store(state, slot, value):
 
 @pytest.mark.parametrize("index", [0, 1])
 def test_message_matches_published_vector(index):
-    assert pq.POP_DOMAIN == decode_hex(VECTORS["popDomain"])
-    assert pq.registration_message(
+    assert registration_policy.POP_DOMAIN == decode_hex(VECTORS["popDomain"])
+    assert registration_policy.registration_message(
         CHAIN_ID, Bytes48(request(index)[:48]), Bytes32(request(index)[48:80])
     ) == decode_hex(VECTORS["proofs"][index]["message"])
     assert int.from_bytes(request(index)[112:116], "little") == 0
@@ -182,12 +185,12 @@ def test_other_chain_rejected():
 
 def test_inhibit_drain_reenable_and_no_256_admission_cap():
     state = setup()
-    store(state, pq.COUNT_SLOT, 256)
+    store(state, queue.COUNT_SLOT, 256)
     assert run(state, request(), value=1).error is None
-    assert load(state, pq.COUNT_SLOT) == 257
+    assert load(state, queue.COUNT_SLOT) == 257
     output = run(state, b"disable", caller=SYSTEM_ADDRESS)
     assert len(output.return_data) == 132
-    assert load(state, 0) == pq.EXCESS_INHIBITOR
+    assert load(state, 0) == fees.INHIBITOR
     assert load(state, 1) == 0
     assert isinstance(run(state).error, Revert)
     assert run(state, caller=SYSTEM_ADDRESS).error is None
@@ -197,11 +200,11 @@ def test_inhibit_drain_reenable_and_no_256_admission_cap():
 
 def test_system_call_updates_fee_state_and_resets_count():
     state = setup()
-    store(state, pq.EXCESS_SLOT, 34)
-    store(state, pq.COUNT_SLOT, 600)
+    store(state, fees.EXCESS_SLOT, 34)
+    store(state, queue.COUNT_SLOT, 600)
     assert run(state, caller=SYSTEM_ADDRESS).error is None
-    assert load(state, pq.EXCESS_SLOT) == 122
-    assert load(state, pq.COUNT_SLOT) == 0
+    assert load(state, fees.EXCESS_SLOT) == 122
+    assert load(state, queue.COUNT_SLOT) == 0
 
 
 def test_static_and_unavailable_verifier_fail_closed():
@@ -255,16 +258,18 @@ def test_underpayment_reverts_before_verification_and_overpay_is_retained():
 
 def test_fee_does_not_decay_with_block_number_or_mutate_on_query():
     state = setup()
-    store(state, pq.EXCESS_SLOT, 34)
-    store(state, pq.COUNT_SLOT, 550)
+    store(state, fees.EXCESS_SLOT, 34)
+    store(state, queue.COUNT_SLOT, 550)
     before = copy_tx_state(state)
-    fee = pq.request_fee(U256(34), U256(550))
+    fee = registration_policy.request_fee(
+        U256(34), U256(550), pq.TARGET_REQUESTS_PER_BLOCK
+    )
     assert run(state, block=12).return_data == word(fee)
     assert run(state, block=100).return_data == word(fee)
     assert state == before
     assert run(state, request(), value=fee, block=100).error is None
-    assert load(state, pq.EXCESS_SLOT) == 34
-    assert load(state, pq.COUNT_SLOT) == 551
+    assert load(state, fees.EXCESS_SLOT) == 34
+    assert load(state, queue.COUNT_SLOT) == 551
 
 
 def test_fifo_drains_at_most_1024_and_retains_remaining_request():
@@ -283,13 +288,13 @@ def test_fifo_drains_at_most_1024_and_retains_remaining_request():
                     "big",
                 ),
             )
-    store(state, pq.TAIL_SLOT, 1025)
+    store(state, queue.TAIL_SLOT, 1025)
     drained = run(state, caller=SYSTEM_ADDRESS)
     assert drained.return_data == record * 1024
-    assert load(state, pq.HEAD_SLOT) == 1024
-    assert load(state, pq.TAIL_SLOT) == 1025
+    assert load(state, queue.HEAD_SLOT) == 1024
+    assert load(state, queue.TAIL_SLOT) == 1025
     assert run(state, caller=SYSTEM_ADDRESS).return_data == record
-    assert load(state, pq.HEAD_SLOT) == load(state, pq.TAIL_SLOT) == 0
+    assert load(state, queue.HEAD_SLOT) == load(state, queue.TAIL_SLOT) == 0
 
 
 def test_leaf_rejected_before_verifier_even_if_callback_accepts():
@@ -339,14 +344,17 @@ def test_all_four_input_words_are_retained_without_signature():
 
 def test_fixed_pre_fork_fee_and_first_system_call_transition():
     state = setup()
-    store(state, pq.EXCESS_SLOT, pq.PRE_FORK)
-    store(state, pq.COUNT_SLOT, 10000)
-    assert run(state).return_data == word(pq.PRE_FORK_FEE)
+    store(state, fees.EXCESS_SLOT, registration_policy.PRE_FORK)
+    store(state, queue.COUNT_SLOT, 10000)
+    assert run(state).return_data == word(registration_policy.PRE_FORK_FEE)
     assert isinstance(run(state, request(), value=1).error, Revert)
-    assert run(state, request(), value=pq.PRE_FORK_FEE).error is None
-    assert load(state, pq.COUNT_SLOT) == 10001
+    assert (
+        run(state, request(), value=registration_policy.PRE_FORK_FEE).error
+        is None
+    )
+    assert load(state, queue.COUNT_SLOT) == 10001
     assert run(state, caller=SYSTEM_ADDRESS).error is None
-    assert load(state, pq.EXCESS_SLOT) == load(state, pq.COUNT_SLOT) == 0
+    assert load(state, fees.EXCESS_SLOT) == load(state, queue.COUNT_SLOT) == 0
     assert run(state).return_data == word(1)
 
 
@@ -380,11 +388,11 @@ def test_selected_proofs_and_queue_effects_match_sysasm_bytecode(index):
 )
 def test_fee_and_system_state_boundary_cases_match_bytecode(excess, count):
     state = setup()
-    store(state, pq.EXCESS_SLOT, excess)
-    store(state, pq.COUNT_SLOT, count)
+    store(state, fees.EXCESS_SLOT, excess)
+    store(state, queue.COUNT_SLOT, count)
     # Avoid astronomical dynamic fee computation on arbitrary huge excess.
     assert run(state, caller=SYSTEM_ADDRESS, oracle=True).error is None
-    assert load(state, pq.COUNT_SLOT) == 0
+    assert load(state, queue.COUNT_SLOT) == 0
     assert run(state, oracle=True).error is None
 
 

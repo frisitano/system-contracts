@@ -9,12 +9,12 @@ from ethereum.state import Address
 from ethereum_types.bytes import Bytes32, Bytes48, Bytes96
 from ethereum_types.numeric import U64, U256
 
+from system_contracts.drafts.leanxmss.types import XmssSignature
 from system_contracts.drafts.validators.pq_exit.spec import (
     BLSExitRecord,
     BLSExitRequest,
     XMSSExitRecord,
     XMSSExitRequest,
-    XmssSignature,
 )
 from system_contracts.forks.amsterdam.builders.deposits.spec import (
     BuilderDepositRequest,

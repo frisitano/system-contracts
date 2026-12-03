@@ -17,7 +17,10 @@ from ethereum.state import Address
 from ethereum_types.bytes import Bytes32, Bytes48
 from ethereum_types.numeric import U64, U256
 
+import system_contracts.fees as fees
+import system_contracts.queue as queue
 from system_contracts import CONTRACTS, Fork
+from system_contracts.drafts import registration as registration_policy
 from system_contracts.drafts.builders.pq_registration import spec as pq
 from system_contracts.eels import Contract, installed
 from system_contracts.primitives import SYSTEM_ADDRESS
@@ -83,12 +86,12 @@ def test_real_proofs_message_packing_log_and_relay_match_bytecode(
 ):
     data = request(index)
     assert pq.PQBuilderRegistrationRequest.byte_length() == 2484
-    assert pq.registration_message(
+    assert registration_policy.registration_message(
         CHAIN_ID, Bytes48(data[:48]), Bytes32(data[48:80])
     ) == decode_hex(VECTORS["proofs"][index]["message"])
     assert run(state, data, value=7).error is None
     assert get_account(state, ADDRESS).balance == 7
-    assert load(state, pq.COUNT_SLOT) == load(state, pq.TAIL_SLOT) == 1
+    assert load(state, queue.COUNT_SLOT) == load(state, queue.TAIL_SLOT) == 1
     assert load(state, 4) == U256.from_be_bytes(USER)
     assert word(load(state, 5)) == data[:32]
     assert word(load(state, 6)) == data[32:64]
@@ -100,8 +103,8 @@ def test_real_proofs_message_packing_log_and_relay_match_bytecode(
         == bytes(USER) + data[:80] + bytes(OTHER) + data[:80]
     )
     assert len(result.return_data) == 200
-    assert load(state, pq.COUNT_SLOT) == 0
-    assert load(state, pq.HEAD_SLOT) == load(state, pq.TAIL_SLOT) == 0
+    assert load(state, queue.COUNT_SLOT) == 0
+    assert load(state, queue.HEAD_SLOT) == load(state, queue.TAIL_SLOT) == 0
     assert load(state, 4) != 0  # Draining leaves stale record words.
 
 
@@ -132,29 +135,34 @@ def test_wrong_chain_and_underpayment_revert(state):
 
 
 def test_pre_fork_fixed_fee_then_activation_and_inhibition(state):
-    store(state, pq.EXCESS_SLOT, pq.PRE_FORK)
-    store(state, pq.COUNT_SLOT, 1000)
-    assert run(state).return_data == word(pq.PRE_FORK_FEE)
-    assert run(state, request(), value=pq.PRE_FORK_FEE).error is None
+    store(state, fees.EXCESS_SLOT, registration_policy.PRE_FORK)
+    store(state, queue.COUNT_SLOT, 1000)
+    assert run(state).return_data == word(registration_policy.PRE_FORK_FEE)
+    assert (
+        run(state, request(), value=registration_policy.PRE_FORK_FEE).error
+        is None
+    )
     assert run(state, caller=SYSTEM_ADDRESS).error is None
-    assert load(state, pq.EXCESS_SLOT) == load(state, pq.COUNT_SLOT) == 0
+    assert load(state, fees.EXCESS_SLOT) == load(state, queue.COUNT_SLOT) == 0
     assert run(state).return_data == word(1)
     assert run(state, b"disable", caller=SYSTEM_ADDRESS).error is None
-    assert load(state, pq.EXCESS_SLOT) == pq.EXCESS_INHIBITOR
+    assert load(state, fees.EXCESS_SLOT) == fees.INHIBITOR
     assert isinstance(run(state).error, Revert)
     assert run(state, caller=SYSTEM_ADDRESS).error is None
     assert run(state).return_data == word(1)
 
 
 def test_target_two_dynamic_fee_without_fixed_admission_cap(state):
-    store(state, pq.COUNT_SLOT, 256)
-    fee = pq.request_fee(U256(0), U256(256))
+    store(state, queue.COUNT_SLOT, 256)
+    fee = registration_policy.request_fee(
+        U256(0), U256(256), pq.TARGET_REQUESTS_PER_BLOCK
+    )
     assert run(state).return_data == word(fee)
     assert run(state, request(), value=fee).error is None
-    assert load(state, pq.COUNT_SLOT) == 257
+    assert load(state, queue.COUNT_SLOT) == 257
     assert run(state, caller=SYSTEM_ADDRESS).error is None
-    assert load(state, pq.EXCESS_SLOT) == 255
-    assert load(state, pq.COUNT_SLOT) == 0
+    assert load(state, fees.EXCESS_SLOT) == 255
+    assert load(state, queue.COUNT_SLOT) == 0
 
 
 def test_fifo_drain_limit_1024_matches_bytecode(state):
@@ -171,13 +179,13 @@ def test_fifo_drain_limit_1024_matches_bytecode(state):
                     "big",
                 ),
             )
-    store(state, pq.TAIL_SLOT, 1025)
+    store(state, queue.TAIL_SLOT, 1025)
     record = bytes(USER) + payload
     assert run(state, caller=SYSTEM_ADDRESS).return_data == record * 1024
-    assert load(state, pq.HEAD_SLOT) == 1024
-    assert load(state, pq.TAIL_SLOT) == 1025
+    assert load(state, queue.HEAD_SLOT) == 1024
+    assert load(state, queue.TAIL_SLOT) == 1025
     assert run(state, caller=SYSTEM_ADDRESS).return_data == record
-    assert load(state, pq.HEAD_SLOT) == load(state, pq.TAIL_SLOT) == 0
+    assert load(state, queue.HEAD_SLOT) == load(state, queue.TAIL_SLOT) == 0
 
 
 def test_static_paths_and_host_verifier_failure_are_safe(state):

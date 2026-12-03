@@ -17,8 +17,8 @@ from ethereum_types.bytes import FixedBytes
 from ethereum_types.numeric import U256
 
 from ...primitives import require, word
+from .types import SIGNATURE_LENGTH
 
-SIGNATURE_LENGTH = 2404
 LAYER_LENGTH = 1200
 CHAIN_COUNT = 58
 TREE_HEIGHT = 16
@@ -27,7 +27,7 @@ SOURCE_REVISION = "cf5af0a662371f748bee3e9d3111ff7c406b4219"
 
 
 class XmssHash(FixedBytes):
-    """Sixteen-byte XMSS hash/parameter, using the EELS fixed-byte model."""
+    """Sixteen-byte XMSS hash/parameter using the EELS fixed-byte model."""
 
     LENGTH = 16
 

@@ -14,15 +14,15 @@ signatures cannot be upgraded by reusing their one-time leaf.
 Callers merely relay requests. No deployed address/runtime is supplied.
 """
 
-from collections.abc import Callable
 from dataclasses import dataclass
 
 from ethereum.crypto.hash import keccak256
 from ethereum.forks.prague.vm import Evm
 from ethereum.state import Address
-from ethereum_types.bytes import Bytes4, Bytes32, Bytes96, FixedBytes
+from ethereum_types.bytes import Bytes4, Bytes32, Bytes96
 from ethereum_types.numeric import U64, U256
 
+from ....fees import counted_excess, decayed_excess, fake_exponential
 from ....packed import PackedRecord
 from ....primitives import (
     SYSTEM_ADDRESS,
@@ -32,13 +32,18 @@ from ....primitives import (
     word,
     write_storage,
 )
+from ....queue import (
+    advance_head,
+    batch_slots,
+    read_words,
+    record_slot,
+    write_words,
+)
 from ...leanxmss.spec import verify as verify_xmss_default
+from ...leanxmss.types import SIGNATURE_LENGTH, XmssSignature, XmssVerifier
 
-# Callers may override the tested Python reference with another verifier.
-XmssVerifier = Callable[[bytes, bytes, bytes], bool]
 EXIT_DOMAIN = bytes(keccak256(b"leanXMSS voluntary exit v2"))
 EXIT_LEAF_INDEX = 1
-SIGNATURE_LENGTH = 2404
 INPUT_LENGTH = 48
 REQUEST_LENGTH = INPUT_LENGTH + SIGNATURE_LENGTH
 BLS_SCHEME = 0
@@ -56,14 +61,7 @@ EXCESS_INHIBITOR = U256.MAX_VALUE
 TARGET_REQUESTS_PER_BLOCK = 2
 MAX_REQUESTS_ADDED_PER_BLOCK = 16
 MAX_REQUESTS_PER_BLOCK = 16
-FEE_UPDATE_FRACTION = U256(17)
 SOURCE_REVISION = "593b5927a228ccc59fcdff11a4934e50e52e0afc"
-
-
-class XmssSignature(FixedBytes):
-    """Opaque leanXMSS proof bytes; fixed width alone does not verify them."""
-
-    LENGTH = SIGNATURE_LENGTH
 
 
 @dataclass(frozen=True)
@@ -150,29 +148,16 @@ def fee_state(evm: Evm) -> tuple[U256, U256]:
             last_block
         )
         decay: U256 = U256(TARGET_REQUESTS_PER_BLOCK).wrapping_mul(elapsed)
-        total: U256 = excess.wrapping_add(count)
-        excess = total - decay if total > decay else U256(0)
+        excess = decayed_excess(excess, count, decay)
         count = U256(0)
     return excess, count
 
 
 def request_fee(excess: U256, count: U256) -> U256:
     """Compute the source contract's word-arithmetic exponential fee."""
-    exponent: U256 = excess
-    if count > U256(TARGET_REQUESTS_PER_BLOCK):
-        exponent = exponent.wrapping_add(count).wrapping_sub(
-            U256(TARGET_REQUESTS_PER_BLOCK)
-        )
-    accumulator: U256 = FEE_UPDATE_FRACTION
-    output = U256(0)
-    index = U256(1)
-    while accumulator:
-        output = output.wrapping_add(accumulator)
-        product: U256 = accumulator.wrapping_mul(exponent)
-        denominator: U256 = FEE_UPDATE_FRACTION.wrapping_mul(index)
-        accumulator = product // denominator if denominator else U256(0)
-        index = index.wrapping_add(U256(1))
-    return output // FEE_UPDATE_FRACTION
+    return fake_exponential(
+        counted_excess(excess, count, TARGET_REQUESTS_PER_BLOCK)
+    )
 
 
 def add_exit_request(
@@ -218,9 +203,7 @@ def add_exit_request(
 
     # The shared FIFO retains BLS signatures but only verified XMSS identity.
     tail: U256 = read_storage(evm, TAIL_SLOT)
-    slot: U256 = QUEUE_OFFSET.wrapping_add(
-        tail.wrapping_mul(SLOTS_PER_REQUEST)
-    )
+    slot: U256 = record_slot(tail, int(SLOTS_PER_REQUEST), QUEUE_OFFSET)
 
     # This older draft records the admission block for elapsed-block decay.
     write_storage(evm, EXCESS_SLOT, excess)
@@ -228,13 +211,7 @@ def add_exit_request(
     write_storage(evm, LAST_BLOCK_SLOT, U256(evm.message.block_env.number))
     write_storage(evm, slot, U256.from_be_bytes(evm.message.caller))
     write_storage(evm, slot.wrapping_add(U256(1)), scheme)
-    for index in range(4):
-        chunk: bytes = payload[index * 32 : (index + 1) * 32]
-        write_storage(
-            evm,
-            slot.wrapping_add(U256(index + 2)),
-            U256.from_be_bytes(chunk.ljust(32, b"\0")),
-        )
+    write_words(evm, slot.wrapping_add(U256(2)), payload, 4)
     emit_log(evm, bytes((int(scheme),)) + encoded_record)
     write_storage(evm, TAIL_SLOT, tail.wrapping_add(U256(1)))
     return b""
@@ -242,13 +219,11 @@ def add_exit_request(
 
 def process_system_call(evm: Evm) -> bytes:
     """Drain FIFO records, then set or clear admission inhibition."""
-    head, tail = read_storage(evm, HEAD_SLOT), read_storage(evm, TAIL_SLOT)
-    count: U256 = min(tail.wrapping_sub(head), U256(MAX_REQUESTS_PER_BLOCK))
+    head, tail, slots = batch_slots(
+        evm, int(SLOTS_PER_REQUEST), MAX_REQUESTS_PER_BLOCK, QUEUE_OFFSET
+    )
     records: list[bytes] = []
-    for index in range(int(count)):
-        slot: U256 = QUEUE_OFFSET.wrapping_add(
-            head.wrapping_add(U256(index)).wrapping_mul(SLOTS_PER_REQUEST)
-        )
+    for slot in slots:
         # A stored tag determines record length; there is no caller-supplied
         # length that could consume part of the following queued record.
         scheme: U256 = read_storage(evm, slot.wrapping_add(U256(1)))
@@ -258,10 +233,9 @@ def process_system_call(evm: Evm) -> bytes:
         payload_length: int = (
             BLS_REQUEST_LENGTH if scheme == U256(BLS_SCHEME) else INPUT_LENGTH
         )
-        payload: bytes = b"".join(
-            word(read_storage(evm, slot.wrapping_add(U256(offset))))
-            for offset in range(2, 6)
-        )[:payload_length]
+        payload: bytes = read_words(
+            evm, slot.wrapping_add(U256(2)), 4, payload_length
+        )
         # Reconstruct the proposed CL record using the matching output schema.
         # The transport tag remains outside both fixed-size record bodies.
         body: bytes = word(read_storage(evm, slot))[-20:] + payload
@@ -275,12 +249,7 @@ def process_system_call(evm: Evm) -> bytes:
         )
 
     # Retain old record slots, resetting indices only after a complete drain.
-    next_head: U256 = head.wrapping_add(count)
-    if next_head == tail:
-        write_storage(evm, HEAD_SLOT, U256(0))
-        write_storage(evm, TAIL_SLOT, U256(0))
-    else:
-        write_storage(evm, HEAD_SLOT, next_head)
+    advance_head(evm, head, tail, U256(len(slots)))
 
     # Inhibition changes future admission, not records returned by this drain.
     if evm.message.data:

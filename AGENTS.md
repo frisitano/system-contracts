@@ -9,7 +9,8 @@ readability and explicit state transitions over performance or abstractions.
 - Define each contract once under its deployment-era fork. Later registries
   reuse that definition; add another version only when contract behavior changes.
 - Group contracts within each fork by validators, builders, history or
-  deployment. Keep queue helpers beside their consumers and drafts distinct.
+  deployment. Keep drafts distinct. Share types and helpers only when reused;
+  keep contract-specific schemas and fork policies local.
 - Colocate each contract in a package with spec.py and its pinned runtime.hex;
   keep __init__ small and link the originating EIP/source. Only the genuine
   selector-based validator deposit ABI needs interface.sol. Document raw call

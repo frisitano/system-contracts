@@ -82,3 +82,12 @@ Draft PQ has no fabricated runtime; its spec/interface are labelled experimental
 Only validator deposit has a Solidity interface, reflecting its genuine named
 ABI. Raw contracts have no selector-bearing interface; Python records and
 contract documentation specify their exact low-level calldata and returndata.
+## Shared definitions
+
+Contract packages retain their `spec.py` and contract-specific request schemas.
+Reused XMSS widths, signature type and verifier callback live in
+`drafts/leanxmss/types.py`. Shared FIFO packing/cursors live in `queue.py`,
+and shared word-based exponential arithmetic lives in `fees.py`.
+Prague and Amsterdam fee policies remain separate: inhibition, admission
+counting and block updates differ. `drafts/registration.py` shares the two
+registration contracts’ proof binding and fee/system-call policy.

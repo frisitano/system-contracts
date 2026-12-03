@@ -12,13 +12,13 @@ from ethereum_types.numeric import U256, Uint
 
 from system_contracts import CONTRACTS, SYSTEM_ADDRESS, Fork
 from system_contracts.bytecode import CONTRACT_PACKAGES
+from system_contracts.fees import INHIBITOR
 from system_contracts.forks.amsterdam.builders.deposits import (
     spec as builder_deposits,
 )
 from system_contracts.forks.amsterdam.builders.exits import (
     spec as builder_exits,
 )
-from system_contracts.forks.amsterdam.builders.queue import INHIBITOR
 
 from .conftest import CODE, OTHER, USER, new_state
 from .evm import run_bytecode
