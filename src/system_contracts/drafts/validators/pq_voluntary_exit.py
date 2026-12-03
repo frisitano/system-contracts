@@ -1,13 +1,12 @@
-"""Transport verified XMSS voluntary exits through a draft EL queue.
+"""Queue XMSS-authorized validator voluntary exits.
 
-Pin: ethereum/leanxmss-evm-verifier@593b5927a228ccc59fcdff11a4934e50e52e0afc.
-
-The epoch-bearing v1 digest and registration-style FIFO are a local extension,
-not PR14 behavior or an activated Ethereum interface. Only XMSS exits are
-accepted. Signatures are checked at leaf 1 and omitted from queued records.
-The CL decides validator/key binding, eligibility, earliest-valid epoch and
-churn. Legacy PR14 signatures cannot be upgraded by reusing their one-time
-leaf. Callers merely relay requests. No deployed address/runtime is supplied.
+A public request contains an earliest-valid epoch, validator index, XMSS
+public key and signature. The signature must use leaf one and bind the domain,
+chain ID, epoch, index and key. After signature and fee validation, the queue
+stores the caller, epoch, index and key, omitting the signature. A system call
+returns up to 16 records and updates the fee state. Empty public calldata
+queries the fee. Consensus processing checks the registered key, epoch and
+validator exit eligibility.
 """
 
 from dataclasses import dataclass

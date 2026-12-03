@@ -1,15 +1,11 @@
-"""EIP-7251: queue validator consolidation requests from EL callers.
+"""Queue validator consolidation requests.
 
-Reference: https://eips.ethereum.org/EIPS/eip-7251
-
-The raw input names source and target BLS public keys. The queue also records
-the submitting EL address for subsequent CL authorization. The CL determines
-whether this requests an eligible consolidation or a same-key switch to
-compounding credentials; EL admission is not proof of either outcome.
-
-The request fee is separate from transaction gas. No validator balance is moved
-by this contract: it stores a request that later consensus processing may act
-on.
+A public request contains source and target BLS public keys and must pay the
+request fee. The queue records the caller and both keys. A system call returns
+up to two records and updates the fee state. Empty public calldata queries
+the fee. Consensus processing authorizes the caller and determines whether
+the request consolidates validators or switches the source to compounding
+credentials when both keys are equal.
 """
 
 from dataclasses import dataclass

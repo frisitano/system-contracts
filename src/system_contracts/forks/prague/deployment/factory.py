@@ -1,16 +1,9 @@
-"""EIP-7997 deployment factory, separate from privileged system requests.
+"""Deploy contracts at deterministic addresses using CREATE2.
 
-Reference: https://eips.ethereum.org/EIPS/eip-7997
-
-A caller supplies a 32-byte salt followed by constructor initcode. CREATE2
-creates an account at an address derived from factory/salt/initcode hash and
-runs that constructor with the attached ETH. The returned runtime belongs to
-the newly created account; it is distinct from the factory's own runtime.
-
-Unlike the other high-level references, this executor charges inspected factory
-instruction overhead around the actual EELS CREATE2 implementation. Arbitrary
-constructor execution remains EELS-owned. Selected differential vectors support
-this exact runtime/fork pairing, not universal proof or historical VM coverage.
+Calldata contains a 32-byte salt followed by initialization code. CREATE2
+executes that code with the attached value and derives the new address from
+the factory address, salt and initialization-code hash. Success returns the
+raw 20-byte address. Failed creation reverts with empty return data.
 """
 
 from ethereum.forks.prague.vm import Evm

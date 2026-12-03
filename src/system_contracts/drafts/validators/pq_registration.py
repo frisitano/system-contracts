@@ -1,19 +1,12 @@
-"""Specify draft EIP-8483 validator PQ preregistration using EELS frames.
+"""Queue validator post-quantum key registrations.
 
-EIP: https://github.com/ethereum/EIPs/pull/12609
-Implementation: https://github.com/ethereum/sys-asm/pull/60
-Pin: ethereum/sys-asm@032311a17d2478576c7711006380c3876cba534d.
-Integration: https://github.com/ethereum/execution-specs/pull/4084
-Pin: ethereum/execution-specs@dc9cc667f4e23a0bd2d1506175e8c776f81143b4.
-
-The leaf-0 proof binds the BLS key and XMSS key to this chain. Neither the
-caller nor the other 32 bytes of PQ material are signed. The CL separately
-checks the caller against the validator's execution withdrawal credentials;
-EL acceptance is not registration in beacon state. Only the 132-byte record
-is queued, never the proof. The bundled runtime is an experimental upstream
-artifact, not deployed mainnet code. Verification defaults to the tested
-Python dependency. No activation or production native-verifier assurance is
-asserted. This draft is absent from deployed-fork registries.
+A public request contains a validator BLS key, 64 bytes of PQ material and an
+XMSS proof of possession. The first 32 PQ bytes contain the XMSS public key.
+The proof must use leaf zero and bind the chain ID, BLS key and XMSS key.
+After proof and fee validation, the queue stores the caller, BLS key and all
+64 PQ bytes, omitting the proof. A system call returns up to 1024 records and
+updates the fee state. Empty public calldata queries the fee. Consensus
+processing authorizes the caller using the validator's withdrawal credentials.
 """
 
 from dataclasses import dataclass

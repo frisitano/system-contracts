@@ -1,16 +1,11 @@
-"""EIP-7002: submit execution-layer requests for validator withdrawals.
+"""Queue validator withdrawal requests.
 
-Reference: https://eips.ethereum.org/EIPS/eip-7002
-
-Public callers pay a request fee and supply a BLS public key plus an amount in
-gwei. Amount zero requests a full exit; nonzero requests a partial withdrawal.
-The contract records the submitting EL address, but does not establish that it
-is the validator's withdrawal authority or that the request is eligible. The
-consensus layer checks those conditions after the privileged queue drain.
-
-The paid request fee is distinct from transaction gas and is not the withdrawal
-amount. The EL contract retains attached value, including overpayment. Its raw
-56-byte wire input has no Solidity function selector.
+A public request contains a BLS public key and a big-endian uint64 amount in
+gwei. Amount zero requests a full exit; a nonzero amount requests a partial
+withdrawal. Payment must cover the request fee. The queue records the caller,
+key and amount. A system call returns up to 16 records with little-endian
+amounts and updates the fee state. Empty public calldata queries the fee.
+Consensus processing checks withdrawal authority and request eligibility.
 """
 
 from dataclasses import dataclass

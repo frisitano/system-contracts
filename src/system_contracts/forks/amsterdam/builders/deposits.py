@@ -1,15 +1,11 @@
-"""EIP-8282: admit and queue builder deposits for later CL processing.
+"""Queue builder deposits.
 
-Reference: https://eips.ethereum.org/EIPS/eip-8282
-
-Raw input is public key48 ++ credentials32 ++ amount8 (big-endian gwei) ++
-signature96. Attached ETH must cover both declared stake and request fee. The
-contract does not verify BLS proof-of-possession or credential policy; those
-checks belong to the CL. The system drain converts amount to little-endian.
-
-The account is already deployed in the recorded inventory, but the Amsterdam
-source namespace does not assert that its privileged hooks are active on
-mainnet. Pre-fork deposit acceptance and hook activation are distinct.
+A public request contains a BLS public key, withdrawal credentials, a
+big-endian uint64 amount in gwei and a BLS signature. Payment must cover the
+declared amount plus the request fee. A system call returns up to 64 deposits,
+converts amounts to little-endian and updates the fee state. Empty public
+calldata queries the fee. Consensus processing validates credentials and the
+signature when registering a new builder.
 """
 
 from dataclasses import dataclass

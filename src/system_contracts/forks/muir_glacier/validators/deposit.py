@@ -1,20 +1,12 @@
-"""Define the deployed validator deposit contract's EL admission semantics.
+"""Accept validator deposits and maintain the deposit Merkle tree.
 
-Related log-transport EIP (not the original contract introduction):
-https://eips.ethereum.org/EIPS/eip-6110
-Canonical source: ethereum/solidity-deposit-contract@
-5bf2741b50c58b844225f89018041c5d54726f8e, deposit_contract.sol
-
-The contract accepts ETH with DepositData, emits a DepositEvent and updates an
-append-only Merkle accumulator. It checks field sizes, amount and the supplied
-DepositData root, but does NOT verify the BLS signature or CL eligibility. The
-consensus layer separately interprets the event and validates deposits.
-
-Muir Glacier identifies the deployment era: this ordinary contract deployed on
-14 October 2020, before Beacon Chain genesis. That hard fork did not introduce
-staking. The reused EELS frame types are Prague types; no complete Muir Glacier
-execution profile is implemented. Constructor-initialized zero hashes must
-already exist in the supplied account storage.
+The deposit function accepts a BLS public key, withdrawal credentials,
+signature and deposit-data root. Attached value must be at least one ETH,
+a whole number of gwei and representable as uint64 gwei. The contract checks
+field lengths and the supplied root, emits the deposit fields and assigned
+index, and appends the deposit to the Merkle tree. Read functions return the
+deposit root and count, and report interface support. Consensus processing
+validates the BLS signature and validator eligibility.
 """
 
 from dataclasses import dataclass

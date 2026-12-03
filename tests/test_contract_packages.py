@@ -19,7 +19,6 @@ def test_contract_specs_and_separate_fixtures_are_available():
         assert not source.with_name("runtime.hex").is_file()
         assert load_runtime(name)
         assert source.with_suffix(".sol").is_file() == (name == "deposit")
-        assert "https://eips.ethereum.org/EIPS/eip-" in source.read_text()
 
 
 def test_pq_voluntary_exit_has_no_fabricated_runtime():

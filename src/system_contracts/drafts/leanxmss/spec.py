@@ -1,14 +1,14 @@
-"""Specify leanXMSS verification as a reusable cryptographic dependency.
+"""Verify two-layer leanXMSS signatures.
 
-Source: https://github.com/ethereum/leanxmss-evm-verifier
-Pin: cf5af0a662371f748bee3e9d3111ff7c406b4219, LeanXmssReference.sol.
-Dependency of draft EIP-8483: https://github.com/ethereum/EIPs/pull/12609
-
-The pure verifier follows the two-layer reference for any uint32 leaf index.
-The Evm entrypoint and bundled sys-asm test runtime deliberately accept only
-leaf zero, matching the inlined preregistration verifier. This is not a claim
-that Ethereum deploys or calls a separate leanXMSS system contract. The Python
-translation is tested, not formally verified, constant-time or gas-equivalent.
+A public key contains a 16-byte root and 16-byte hash parameter. Verification
+reconstructs the signature's hash chains and authentication paths, then
+compares the resulting root with the public key. The general verifier accepts
+uint32 leaf indices and returns a boolean. The contract entry point accepts
+a 32-byte key, 32-byte
+message and 2404-byte signature, requires leaf zero, and returns a 32-byte
+value of one on success. The contract reverts on invalid input or signatures.
+Verification
+performs no storage writes.
 """
 
 from ethereum.crypto.hash import keccak256

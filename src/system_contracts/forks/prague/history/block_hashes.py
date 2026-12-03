@@ -1,14 +1,9 @@
-"""EIP-2935: retain execution-layer block hashes in authenticated storage.
+"""Store and retrieve recent execution block hashes.
 
-Reference: https://eips.ethereum.org/EIPS/eip-2935
-
-The privileged writer stores the parent execution hash at the previous block
-number's ring position. Public reads accept only the preceding 8,191 blocks,
-excluding the executing block and future blocks. This is an EL hash service,
-not the beacon-root contract and not an implementation of the BLOCKHASH opcode.
-
-A slot that has not yet been populated reads as zero through EELS storage;
-the range check alone does not prove a pre-activation hash was populated.
+A system call stores the supplied parent hash at the previous block number's
+position in an 8191-entry ring buffer. A public call supplies a 32-byte block
+number and returns its stored hash. Current, future and older block numbers
+are rejected. An eligible but unwritten storage position returns zero.
 """
 
 from ethereum.forks.prague.vm import Evm

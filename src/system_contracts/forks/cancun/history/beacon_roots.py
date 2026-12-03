@@ -1,15 +1,9 @@
-"""EIP-4788: expose parent beacon-block roots to EVM callers.
+"""Store and retrieve parent beacon block roots.
 
-Reference: https://eips.ethereum.org/EIPS/eip-4788
-
-A privileged block-processing call records the parent beacon root under the
-current execution timestamp. Public calls supply that timestamp, not a slot or
-block number. Two parallel rings retain timestamps and roots; the timestamp
-check prevents returning a newer root that reused the same ring position.
-
-Cancun introduced this contract. Later registries reuse this definition.
-Prague EELS imports supply the shared reference frame/state types, not an
-assertion that Cancun executes with Prague's complete opcode rules.
+A system call stores the supplied root and current block timestamp in paired
+8191-entry ring buffers. A public call supplies a 32-byte nonzero timestamp.
+The contract returns the root only when the stored timestamp matches exactly;
+otherwise it reverts. Ring entries are overwritten as timestamps advance.
 """
 
 from ethereum.forks.prague.vm import Evm

@@ -1,15 +1,11 @@
-"""EIP-8282: queue builder exits with the submitting EL address.
+"""Queue builder exit requests.
 
-Reference: https://eips.ethereum.org/EIPS/eip-8282
-
-A public request contains a 48-byte builder BLS key. The contract charges an
-admission fee and records caller20 ++ key48; the CL decides whether that caller
-is authorized and whether the builder can exit. No BLS verification occurs
-here.
-
-The recorded deployed account begins inhibited until a privileged call enables
-admission. Deployment does not imply active mainnet system-hook routing; this
-module remains an explicitly selected reference.
+A public request contains the builder's BLS public key and must pay the
+request fee. The queue records the caller and key. A system call returns up
+to 16 records and updates the fee state. Empty public calldata queries the
+fee. Nonempty system calldata inhibits admission; an empty system call clears
+inhibition. Consensus processing checks the caller against the builder's
+execution address and determines exit eligibility.
 """
 
 from dataclasses import dataclass
