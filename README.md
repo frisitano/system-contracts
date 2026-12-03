@@ -30,7 +30,9 @@ alone does not establish activation: the observed configuration lists five
 current protocol contracts; both builder contracts were deployed ahead of
 system-hook activation. The references do not implement full block processing.
 
-The [PQ voluntary-exit draft](docs/drafts/pq-validator-exit.md) is opt-in,
+The [PQ voluntary-exit draft](docs/drafts/pq-validator-exit.md) and
+[PQ validator preregistration draft](docs/drafts/pq-validator-registration.md)
+are opt-in,
 separate from deployed coverage, with a mandatory external XMSS verifier.
 No cryptographic verification implementation is supplied.
 
@@ -42,7 +44,7 @@ Its source location does not add a complete Muir Glacier EVM execution profile.
 Contract definitions are grouped within each fork by responsibility:
 `validators` (deposits, withdrawals/exits, consolidations), `builders`,
 `history` (beacon roots and execution hashes), and `deployment` (factory).
-Queue helpers stay with their consumers. The proposed PQ exit stays separately
+Queue helpers stay with their consumers. The proposed PQ exit and preregistration stay separately
 under `drafts/validators`; grouping it does not imply deployment or activation.
 
 ## Contract packages
@@ -56,8 +58,8 @@ without inventing a single originating EIP.
 `bytecode.py` reads colocated runtime data with `importlib.resources`, identically
 in a checkout and installed wheel. Interfaces did not generate these canonical
 bytes. Only runtime is retained; constructors are not synthesized. Provenance
-manifests and non-bytecode vectors remain under `tests/fixtures`. The PQ draft
-has no pinned deployed runtime and therefore no runtime.hex.
+manifests and non-bytecode vectors remain under `tests/fixtures`. The PQ drafts
+have no pinned deployed runtimes and therefore no runtime.hex.
 
 Validator deposit's Solidity interface declares its existing ABI. Other `.sol`
 interfaces declare selectorless fallback entrypoints and document the exact

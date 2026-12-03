@@ -1,0 +1,24 @@
+{
+  "repository": "https://github.com/ethereum/leanxmss-evm-verifier",
+  "revision": "593b5927a228ccc59fcdff11a4934e50e52e0afc",
+  "pull_request": 14,
+  "sources": [
+    {
+      "path": "contracts/src/PQValidatorRegistration.sol",
+      "sha256": "91d70ff33fcfeb9657908a405c386e7e39b4034f92a06eab152e062c69c58632"
+    },
+    {
+      "path": "contracts/src/RegistrationQueue.sol",
+      "sha256": "f4408d61fbfa8f3b2dac8749881a7fe3df51158791621ae01797c8957eeb05fa"
+    },
+    {
+      "path": "contracts/src/RequestQueue.sol",
+      "sha256": "f74c5ef148f1b0264c4796b90d9f8bceefdee077931bc88859b577314b265ad3"
+    },
+    {
+      "path": "contracts/test/vectors/leanxmss_pop.json",
+      "sha256": "206dade23e6f4fb3e8a6f6a096b2dd83d1290967e3ff80b278316bf5e004ad5e"
+    }
+  ],
+  "classification": "draft validator registration; fixture recognition is not cryptographic verification"
+}

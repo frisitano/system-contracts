@@ -32,3 +32,9 @@ explicit in the deposit specification.
 Authored interface.sol files describe existing call surfaces; they do not
 produce the pinned runtimes. Raw contracts expose fallback, not invented ABI
 selectors. Deposit ABI declarations follow its CC0 canonical source.
+
+The validator PQ preregistration reference translates MIT-marked
+`PQValidatorRegistration.sol`, `RegistrationQueue.sol` and `RequestQueue.sol`
+from the same PR14 revision. Upstream proof tuples and exact source hashes
+are recorded in `tests/fixtures/pq_registration_sources.json`. These tests
+recognize fixtures; they do not implement XMSS verification.

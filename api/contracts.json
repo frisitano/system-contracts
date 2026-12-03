@@ -222,5 +222,20 @@
       "solidity_interface": "forks/prague/deployment/factory/interface.sol",
       "runtime": "forks/prague/deployment/factory/runtime.hex"
     }
+  ],
+  "drafts": [
+    {
+      "name": "pq_validator_registration",
+      "eip": 8483,
+      "status": "proposed, opt-in, not deployed or activated by this package",
+      "reference_module": "drafts/validators/pq_validator_registration/spec.py",
+      "solidity_interface": "drafts/validators/pq_validator_registration/interface.sol",
+      "input_bytes": 2516,
+      "record_bytes": 132,
+      "max_added_per_block": 256,
+      "max_dequeued_per_call": 1024,
+      "verifier": "mandatory external XMSS verifier; no default",
+      "source_revision": "593b5927a228ccc59fcdff11a4934e50e52e0afc"
+    }
   ]
 }
