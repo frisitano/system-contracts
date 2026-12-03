@@ -7,7 +7,7 @@ pragma solidity ^0.8.20;
 /// No allocated/deployed address or pinned deployed runtime is asserted.
 /// Query: target.staticcall(hex"") with zero value returns uint256 BE fee.
 /// Add: target.call{value: fee}(abi.encodePacked(blsKey, pqData, proof)).
-/// blsKey is bytes48, pqData is bytes64, proof is exactly 2404 bytes.
+/// blsKey and pqData are bytes of exact length 48 and 64; proof is 2404 bytes.
 /// Input is exactly 2516 bytes with no selector, offsets or padding.
 /// Proof leaf 0 is encoded in its first four bytes LITTLE-endian. The digest
 /// binds the domain, chain ID, BLS key and pqData[0:32] (XMSS key), excluding
