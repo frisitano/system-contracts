@@ -9,13 +9,13 @@ No runtime, address, fork or CL request-type allocation is supplied.
 ## Public calldata and output
 
 The request is earliest-valid epoch (8 LE), validator index (8 LE), XMSS
-public key (32), signature (2404): **2452 bytes** total. `XMSSExitRequest`
+public key (32), signature (2404): **2452 bytes** total. `XMSSExitRequestInput`
 describes the entire calldata. There is no scheme prefix. Former tagged
 2453-byte calls and incorrect lengths revert before verification. Empty public
 input with zero value queries fees. There are no ABI selectors or offsets.
 
 The verified output is caller (20), epoch (8 LE), index (8 LE), key (32):
-**68 bytes**. `XMSSExitRecord` describes the entire output record. Admission
+**68 bytes**. `XMSSExitRequest` describes the entire output record. Admission
 projects input into output; logs and system drains omit the verified signature.
 These are proposed CL-facing payloads; no Engine API/EIP-7685 envelope or CL
 consumer is implemented. Epoch is earliest-valid CL epoch, not scheduling time;

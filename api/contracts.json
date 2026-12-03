@@ -258,8 +258,8 @@
           "input_bytes": 2452,
           "record_bytes": 68,
           "verification": "EL leaf1 over signed epoch/index/key and chain; CL key/eligibility checks",
-          "input_schema": "XMSSExitRequest",
-          "output_schema": "XMSSExitRecord",
+          "input_schema": "XMSSExitRequestInput",
+          "output_schema": "XMSSExitRequest",
           "output_body_bytes": 68
         }
       ],

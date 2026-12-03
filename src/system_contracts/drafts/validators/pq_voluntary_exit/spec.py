@@ -36,7 +36,7 @@ MAX_REQUESTS_PER_BLOCK = 16
 
 
 @dataclass(frozen=True)
-class XMSSExitRequest(PackedRecord):
+class XMSSExitRequestInput(PackedRecord):
     """XMSS v2 body with signed earliest epoch; CL checks authority."""
 
     epoch: U64
@@ -46,7 +46,7 @@ class XMSSExitRequest(PackedRecord):
 
 
 @dataclass(frozen=True)
-class XMSSExitRecord(PackedRecord):
+class XMSSExitRequest(PackedRecord):
     """CL-facing verified XMSS identity, without its large signature."""
 
     source_address: Address
@@ -63,9 +63,9 @@ def exit_message(chain_id: U256, validator_input: bytes) -> Bytes32:
 
 def check_signature(
     request: bytes, chain_id: U256, verify_xmss: XmssVerifier
-) -> XMSSExitRequest:
+) -> XMSSExitRequestInput:
     """Verify an XMSS input before projecting its fields into an output."""
-    decoded: XMSSExitRequest = XMSSExitRequest.decode(
+    decoded: XMSSExitRequestInput = XMSSExitRequestInput.decode(
         request, byteorder="little"
     )
 
@@ -97,7 +97,7 @@ def add_exit_request(
     require(evm.message.value >= fee, "fee")
 
     xmss_input = check_signature(evm.message.data, chain_id, verify_xmss)
-    record = XMSSExitRecord(
+    record = XMSSExitRequest(
         evm.message.caller,
         xmss_input.epoch,
         xmss_input.validator_index,
