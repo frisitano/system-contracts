@@ -1,4 +1,14 @@
-"""Specify the deployed EIP-8282 builder deposit contract."""
+"""EIP-8282: admit and queue builder deposits for later CL processing.
+
+Raw input is public key48 ++ credentials32 ++ amount8 (big-endian gwei) ++
+signature96. Attached ETH must cover both declared stake and request fee. The
+contract does not verify BLS proof-of-possession or credential policy; those
+checks belong to the CL. The system drain converts amount to little-endian.
+
+The account is already deployed in the recorded inventory, but the Amsterdam
+source namespace does not assert that its privileged hooks are active on
+mainnet. Pre-fork deposit acceptance and hook activation are distinct.
+"""
 
 from ethereum.forks.prague.vm import Evm
 from ethereum.state import Address

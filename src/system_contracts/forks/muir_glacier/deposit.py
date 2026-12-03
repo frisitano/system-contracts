@@ -1,4 +1,16 @@
-"""Specify the deployed Solidity validator deposit contract's semantics."""
+"""Define the deployed validator deposit contract's EL admission semantics.
+
+The contract accepts ETH with DepositData, emits a DepositEvent and updates an
+append-only Merkle accumulator. It checks field sizes, amount and the supplied
+DepositData root, but does NOT verify the BLS signature or CL eligibility. The
+consensus layer separately interprets the event and validates deposits.
+
+Muir Glacier identifies the deployment era: this ordinary contract deployed on
+14 October 2020, before Beacon Chain genesis. That hard fork did not introduce
+staking. The reused EELS frame types are Prague types; no complete Muir Glacier
+execution profile is implemented. Constructor-initialized zero hashes must
+already exist in the supplied account storage.
+"""
 
 from hashlib import sha256
 
@@ -17,6 +29,8 @@ from ...primitives import (
 )
 
 ADDRESS = Address(bytes.fromhex("00000000219ab540356cbb839cbe05303d7705fa"))
+# Storage: frontier branches[0..31], deposit_count[32], zero_hashes[33..64].
+# A frontier branch summarizes a completed subtree; zero hashes fill its peers.
 TREE_DEPTH = 32
 COUNT_SLOT = 32
 ZERO_HASHES_SLOT = 33
@@ -57,7 +71,12 @@ def _dynamic(data: bytes, index: int) -> bytes:
 
 
 def get_deposit_root(evm: Evm) -> bytes:
-    """Fold the stored frontier and empty subtrees, then mix in count."""
+    """Reconstruct the deposit-list root, including its SSZ length mix-in.
+
+    Frontier branches summarize completed deposits. Constructor-initialized
+    zero hashes represent empty peers; little-endian count distinguishes
+    lists with identical padded tree content but different lengths.
+    """
     node = bytes(32)
     count = read_storage(evm, COUNT_SLOT)
     size = count
@@ -102,12 +121,15 @@ def deposit(evm: Evm) -> bytes:
     signature_root = hash_pair(
         hash_pair(signature[:64]) + hash_pair(signature[64:] + bytes(32))
     )
+    # Recompute SSZ DepositData root; this commits to signature bytes but
+    # does not establish that the signature is cryptographically valid.
     node = hash_pair(
         hash_pair(pubkey_root + credentials)
         + hash_pair(amount_bytes + bytes(24) + signature_root)
     )
     require(node == data[96:128], "deposit data root mismatch")
     require(count < MAX_DEPOSIT_COUNT, "Merkle tree full")
+    # Carry through completed subtrees until the first free frontier branch.
     count += 1
     write_storage(evm, COUNT_SLOT, count)
     for height in range(TREE_DEPTH):

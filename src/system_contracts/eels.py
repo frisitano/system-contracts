@@ -1,4 +1,15 @@
-"""Scoped EELS dispatch, with optional canonical-bytecode verification."""
+"""Run high-level contract references inside the pinned EELS interpreter.
+
+The default mode runs Python and canonical bytecode on independent journals.
+It checks selected functional correspondence and returns the bytecode's exact
+execution result, including gas. That is not proof that Python independently
+implements the bytecode's opcode schedule or every failure boundary.
+
+With verify=False, only the Python reference runs. EELS still owns frame/value/
+rollback mechanics, but most handlers do not meter full opcode execution.
+Explicit canonical-code and original-target guards constrain interception;
+this serial process-global research scope installs no production client rules.
+"""
 
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager

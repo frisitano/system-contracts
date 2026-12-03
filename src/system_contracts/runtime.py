@@ -1,4 +1,16 @@
-"""Explicit reference registries; EELS owns execution and its journal."""
+"""Explicit contract references, separate from EELS execution machinery.
+
+A registry selects existing Python definitions for an explicitly requested
+fork;
+it does not run block processing, infer activation from dates or deploy code.
+Unchanged contracts are imported from their original definition. A future
+behavior change needs a new version and an explicit registry selection.
+
+The Cancun/Prague registries reuse deposit and beacon handlers. Builders remain
+opt-in call references, outside the active Prague hook set; PQ drafts are
+absent.
+EELS owns the frame, transaction journal, value movement and error lifecycle.
+"""
 
 from collections.abc import Callable
 from enum import StrEnum

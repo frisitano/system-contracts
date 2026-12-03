@@ -2,6 +2,15 @@
 
 Pin: ethereum/leanxmss-evm-verifier@593b5927a228ccc59fcdff11a4934e50e52e0afc.
 This module is deliberately absent from every deployed-fork registry.
+
+A draft request authenticates validator index and XMSS key for this chain using
+leaf 1. The signed digest excludes the relayer address, so another EL account
+can submit the same valid proof; CL registered-key matching and exit
+eligibility
+remain mandatory. The queue retains only caller/index/key, not the large proof.
+The verifier callback is required and has no permissive fallback. This
+reference
+supplies no native XMSS implementation or allocated/deployed address.
 """
 
 from collections.abc import Callable

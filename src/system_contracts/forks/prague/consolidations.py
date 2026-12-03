@@ -1,4 +1,14 @@
-"""Specify EIP-7251 execution-triggered consolidation requests."""
+"""EIP-7251: queue validator consolidation requests from EL callers.
+
+The raw input names source and target BLS public keys. The queue also records
+the submitting EL address for subsequent CL authorization. The CL determines
+whether this requests an eligible consolidation or a same-key switch to
+compounding credentials; EL admission is not proof of either outcome.
+
+The request fee is separate from transaction gas. No validator balance is moved
+by this contract: it stores a request that later consensus processing may act
+on.
+"""
 
 from ethereum.forks.prague.vm import Evm
 from ethereum.state import Address

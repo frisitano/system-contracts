@@ -1,4 +1,13 @@
-"""Load canonical runtimes from source or an installed distribution."""
+"""Read canonical deployed runtime bytes without a second literal copy.
+
+The root bytecode directory holds runtime only, not deployment constructors.
+Source checkouts read those files directly. Wheels install them as distribution
+data, located through the package's recorded file metadata. Both paths decode
+the same hex format; provenance manifests supply independently recorded hashes.
+
+Names are restricted to this reference catalogue. Loading bytes does not deploy
+an account, initialize its storage or activate privileged system calls.
+"""
 
 from importlib.metadata import distribution
 from pathlib import Path

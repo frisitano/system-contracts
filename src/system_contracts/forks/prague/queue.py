@@ -1,4 +1,17 @@
-"""Specify the queue mechanics shared by Prague request contracts."""
+"""Queue mechanics shared by the original Prague request contracts.
+
+Each account owns its own fee state and FIFO. Slots 0/1 track excess demand and
+requests admitted in the block; 2/3 are head/tail indices. Records begin at 4,
+with contract-specific fixed strides. Draining advances indices without erasing
+old record slots. The per-block drain bound is not a total queue capacity.
+
+Fees price demand using integer exponential approximation, independently of
+gas.
+All-ones excess inhibits public admission until privileged processing clears
+it.
+Unlike the later builder queues, the public fee here depends only on excess,
+not on the count accumulated so far in the same block.
+"""
 
 from ethereum.forks.prague.vm import Evm
 
@@ -72,6 +85,7 @@ def dequeue(
             for offset in range(1, slots_per_request)
         )[:payload_size]
         records.append(caller + payload)
+    # Reset indices only when fully drained; stale record words remain stored.
     new_head = (head + count) % WORD_MODULUS
     if new_head == tail:
         write_storage(evm, HEAD_SLOT, 0)
@@ -84,6 +98,7 @@ def dequeue(
 def finish_block(evm: Evm, target: int) -> None:
     """Update excess and reset count after the system drain."""
     excess = read_storage(evm, EXCESS_SLOT)
+    # The deployment inhibitor is a sentinel, not a huge fee to exponentiate.
     if excess == INHIBITOR:
         excess = 0
     total = (excess + read_storage(evm, COUNT_SLOT)) % WORD_MODULUS

@@ -1,4 +1,14 @@
-"""Specify the deployed EIP-8282 builder exit contract."""
+"""EIP-8282: queue builder exits with the submitting EL address.
+
+A public request contains a 48-byte builder BLS key. The contract charges an
+admission fee and records caller20 ++ key48; the CL decides whether that caller
+is authorized and whether the builder can exit. No BLS verification occurs
+here.
+
+The recorded deployed account begins inhibited until a privileged call enables
+admission. Deployment does not imply active mainnet system-hook routing; this
+module remains an explicitly selected reference.
+"""
 
 from ethereum.forks.prague.vm import Evm
 from ethereum.state import Address

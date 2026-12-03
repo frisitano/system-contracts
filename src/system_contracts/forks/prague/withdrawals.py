@@ -1,4 +1,15 @@
-"""Specify EIP-7002 execution-triggered withdrawal requests."""
+"""EIP-7002: submit execution-layer requests for validator withdrawals.
+
+Public callers pay a request fee and supply a BLS public key plus an amount in
+gwei. Amount zero requests a full exit; nonzero requests a partial withdrawal.
+The contract records the submitting EL address, but does not establish that it
+is the validator's withdrawal authority or that the request is eligible. The
+consensus layer checks those conditions after the privileged queue drain.
+
+The paid request fee is distinct from transaction gas and is not the withdrawal
+amount. The EL contract retains attached value, including overpayment. Its raw
+56-byte wire input has no Solidity function selector.
+"""
 
 from ethereum.forks.prague.vm import Evm
 from ethereum.state import Address
@@ -22,6 +33,7 @@ def add_withdrawal_request(evm: Evm) -> bytes:
 def read_withdrawal_requests(evm: Evm) -> bytes:
     """Drain records, serializing withdrawal amounts little-endian."""
     records = dequeue(evm, 3, MAX_REQUESTS_PER_BLOCK, 56)
+    # Admission/storage use BE amount; consensus request encoding uses LE.
     output = b"".join(r[:68] + r[68:76][::-1] for r in records)
     finish_block(evm, TARGET_REQUESTS_PER_BLOCK)
     return output

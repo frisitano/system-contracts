@@ -1,4 +1,14 @@
-"""Contract encoding and state helpers over actual EELS execution frames."""
+"""Encoding and semantic state helpers over actual EELS execution frames.
+
+These are high-level specification conveniences, NOT EVM opcode handlers.
+Storage helpers call EELS's state tracker and enforce static writes, but do not
+charge SLOAD/SSTORE gas, track warm accesses or calculate refunds. Log helpers
+append actual EELS logs without LOG opcode memory expansion or gas charges.
+
+The EELS interpreter owns frame value transfer, exceptions and rollback. Word
+normalization models 256-bit EVM arithmetic; it is not a native gas schedule.
+Canonical bytecode remains the reference for exact opcode execution behavior.
+"""
 
 from ethereum.forks.prague.blocks import Log
 from ethereum.forks.prague.state_tracker import get_storage, set_storage
@@ -25,7 +35,11 @@ def require_writable(evm: Evm) -> None:
 
 
 def read_storage(evm: Evm, slot: int) -> int:
-    """Read this frame's current account through the EELS state tracker."""
+    """Read the current target's storage, without opcode metering.
+
+    The execution target owns storage; code_address can differ for delegated
+    frames. The adapter separately restricts which frames it intercepts.
+    """
     return int(
         get_storage(
             evm.message.tx_env.state,
@@ -58,5 +72,8 @@ def calldata_word(data: bytes) -> int:
 
 
 def word(value: int) -> bytes:
-    """Encode one EVM word with modulo-256-bit arithmetic."""
+    """Encode 32 big-endian bytes, wrapping overflow as an EVM word.
+
+    This also normalizes slot arithmetic before conversion to a storage key.
+    """
     return (value % WORD_MODULUS).to_bytes(32, "big")

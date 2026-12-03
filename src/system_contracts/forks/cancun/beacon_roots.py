@@ -1,4 +1,14 @@
-"""Specify EIP-4788 beacon-root storage and lookup."""
+"""EIP-4788: expose parent beacon-block roots to EVM callers.
+
+A privileged block-processing call records the parent beacon root under the
+current execution timestamp. Public calls supply that timestamp, not a slot or
+block number. Two parallel rings retain timestamps and roots; the timestamp
+check prevents returning a newer root that reused the same ring position.
+
+Cancun introduced this contract. Later registries reuse this definition.
+Prague EELS imports supply the shared reference frame/state types, not an
+assertion that Cancun executes with Prague's complete opcode rules.
+"""
 
 from ethereum.forks.prague.vm import Evm
 from ethereum.state import Address
@@ -22,6 +32,7 @@ def get_beacon_root(evm: Evm) -> bytes:
     timestamp = calldata_word(evm.message.data)
     require(timestamp != 0, "zero timestamp")
     index = timestamp % HISTORY_BUFFER_LENGTH
+    # Reject a collision after the finite ring wraps, not just a missing root.
     require(read_storage(evm, index) == timestamp, "timestamp not retained")
     return word(read_storage(evm, index + HISTORY_BUFFER_LENGTH))
 

@@ -1,4 +1,14 @@
-"""Specify queue mechanics shared by the Amsterdam builder contracts."""
+"""Queue mechanics shared by EIP-8282 builder contract references.
+
+Slots 0/1 hold excess demand and current-block admissions; 2/3 hold head/tail.
+Fixed-stride records start at 4. Builder deposit records contain only payload;
+exit records additionally prefix the EL caller. Drained storage is retained.
+
+Unlike the original Prague queues, fees include current-block admissions above
+target. Privileged nonempty input inhibits new public requests while still
+draining old ones; empty input re-enables an inhibited queue. Inhibition is not
+an account-code replacement and does not discard pending records.
+"""
 
 from ethereum.forks.prague.vm import Evm
 
@@ -96,6 +106,7 @@ def dequeue(
 def finish_block(evm: Evm, target: int) -> None:
     """Update excess and reset count after the system drain."""
     excess = read_storage(evm, EXCESS_SLOT)
+    # Nonempty system input closes admission without losing the FIFO backlog.
     if evm.message.data:
         updated = INHIBITOR
     elif excess == INHIBITOR:
