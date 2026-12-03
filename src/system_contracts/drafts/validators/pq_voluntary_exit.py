@@ -34,7 +34,7 @@ MAX_REQUESTS_PER_BLOCK = 16
 
 
 @dataclass(frozen=True)
-class XMSSExitRequestInput(PackedRecord):
+class VoluntaryExitRequestInput(PackedRecord):
     """Public key and proof; the CL checks validator eligibility."""
 
     public_key: XmssPubkey
@@ -42,7 +42,7 @@ class XMSSExitRequestInput(PackedRecord):
 
 
 @dataclass(frozen=True)
-class XMSSExitRequest(PackedRecord):
+class VoluntaryExitRequest(PackedRecord):
     """CL-facing verified XMSS identity, without its large signature."""
 
     public_key: XmssPubkey
@@ -76,7 +76,7 @@ def add_exit_request(
     require(evm.message.value >= fee, "fee")
 
     xmss_input = check_signature(evm.message.data, chain_id, verify_xmss)
-    record = XMSSExitRequest(xmss_input.public_key)
+    record = VoluntaryExitRequest(xmss_input.public_key)
 
     # The CL-facing request has no caller, signature, epoch or index.
     enqueue(
@@ -109,9 +109,9 @@ def exit_message(chain_id: U256, validator_input: bytes) -> Bytes32:
 
 def check_signature(
     request: bytes, chain_id: U256, verify_xmss: XmssVerifier
-) -> XMSSExitRequestInput:
+) -> VoluntaryExitRequestInput:
     """Verify an XMSS input before projecting its fields into an output."""
-    decoded: XMSSExitRequestInput = XMSSExitRequestInput.decode(
+    decoded: VoluntaryExitRequestInput = VoluntaryExitRequestInput.decode(
         request, byteorder="little"
     )
 

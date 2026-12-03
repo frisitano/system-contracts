@@ -166,7 +166,7 @@ def test_signature_is_bound_to_v1_domain():
     from .test_pq_voluntary_exit import CHAIN_ID, word
 
     data = request()
-    decoded = pq.XMSSExitRequestInput.decode(data, byteorder="little")
+    decoded = pq.VoluntaryExitRequestInput.decode(data, byteorder="little")
     previous_domain_message = keccak256(
         keccak256(b"leanXMSS voluntary exit v2") + word(CHAIN_ID) + data[:32]
     )
@@ -189,7 +189,7 @@ def test_real_signatures_at_reserved_leaf_boundaries(index):
 
 def test_cryptographically_valid_nonreserved_leaf_is_rejected_before_crypto():
     data = request(3)
-    decoded = pq.XMSSExitRequestInput.decode(data, byteorder="little")
+    decoded = pq.VoluntaryExitRequestInput.decode(data, byteorder="little")
     from .test_pq_voluntary_exit import CHAIN_ID
 
     assert pq.verify_xmss_default(

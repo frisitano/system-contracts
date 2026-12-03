@@ -11,8 +11,8 @@ from ethereum_types.numeric import U64, U256
 
 from system_contracts.drafts.leanxmss.types import XmssSignature
 from system_contracts.drafts.validators.pq_voluntary_exit import (
-    XMSSExitRequest,
-    XMSSExitRequestInput,
+    VoluntaryExitRequest,
+    VoluntaryExitRequestInput,
 )
 from system_contracts.forks.amsterdam.builders.deposits import (
     BuilderDepositRequest,
@@ -86,8 +86,8 @@ def test_withdrawal_output_adds_caller_and_changes_only_amount_order() -> None:
         (ValidatorWithdrawalRequest, 76),
         (ValidatorConsolidationRequestInput, 96),
         (ValidatorConsolidationRequest, 116),
-        (XMSSExitRequestInput, 2436),
-        (XMSSExitRequest, 32),
+        (VoluntaryExitRequestInput, 2436),
+        (VoluntaryExitRequest, 32),
     ],
 )
 def test_exact_lengths(record: type[PackedRecord], size: int) -> None:
@@ -143,19 +143,21 @@ def test_invalid_byte_order_is_a_programming_error() -> None:
 def test_exit_inputs_and_cl_records_have_distinct_fields() -> None:
     key = Bytes32(b"k" * 32)
     proof = XmssSignature(bytes(2404))
-    xmss_input = XMSSExitRequestInput(key, proof)
-    xmss_output = XMSSExitRequest(xmss_input.public_key)
+    xmss_input = VoluntaryExitRequestInput(key, proof)
+    xmss_output = VoluntaryExitRequest(xmss_input.public_key)
     assert xmss_input.byte_length() == 2436
     assert xmss_output.byte_length() == 32
-    assert "signature" not in {field.name for field in fields(XMSSExitRequest)}
+    assert "signature" not in {
+        field.name for field in fields(VoluntaryExitRequest)
+    }
     assert "source_address" not in {
-        field.name for field in fields(XMSSExitRequestInput)
+        field.name for field in fields(VoluntaryExitRequestInput)
     }
     assert_type(
-        XMSSExitRequest.decode(
+        VoluntaryExitRequest.decode(
             xmss_output.encode(byteorder="little"), byteorder="little"
         ),
-        XMSSExitRequest,
+        VoluntaryExitRequest,
     )
 
 
