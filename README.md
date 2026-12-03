@@ -36,8 +36,7 @@ No cryptographic verification implementation is supplied.
 
 ## Bytecode
 
-Canonical deployed runtime lives in `bytecode/<contract>/main.hex`, following
-[sys-asm's layout](https://github.com/ethereum/sys-asm/tree/main/bytecode).
+Canonical deployed runtime lives in `bytecode/<contract>.hex`, with one named file per contract.
 The package and tests load these same files; Python runtime literals are not
 maintained separately. Provenance manifests and non-bytecode test vectors stay
 in `tests/fixtures`.

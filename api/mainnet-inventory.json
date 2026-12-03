@@ -13,7 +13,7 @@
       "nonce": "0x1",
       "code_bytes": 97,
       "code_keccak256": "0xf57acd40259872606d76197ef052f3d35588dadf919ee1f0e3cb9b62d3f4b02c",
-      "fixture": "bytecode/beacon_roots/main.hex"
+      "fixture": "bytecode/beacon_roots.hex"
     },
     {
       "name": "history",
@@ -21,7 +21,7 @@
       "nonce": "0x1",
       "code_bytes": 83,
       "code_keccak256": "0x6e49e66782037c0555897870e29fa5e552daf4719552131a0abce779daec0a5d",
-      "fixture": "bytecode/history/main.hex"
+      "fixture": "bytecode/history.hex"
     },
     {
       "name": "withdrawal",
@@ -29,7 +29,7 @@
       "nonce": "0x1",
       "code_bytes": 504,
       "code_keccak256": "0x0345a365d2f4c5975b9f1599abe0a2ee76b7a3a731bc68781bd04c84e4858f50",
-      "fixture": "bytecode/withdrawals/main.hex"
+      "fixture": "bytecode/withdrawals.hex"
     },
     {
       "name": "consolidation",
@@ -37,7 +37,7 @@
       "nonce": "0x1",
       "code_bytes": 414,
       "code_keccak256": "0x78c6cb5202685228bbcbfb992b1c4e116c7ec5ef11e25b8e92716cfc628ddd60",
-      "fixture": "bytecode/consolidations/main.hex"
+      "fixture": "bytecode/consolidations.hex"
     },
     {
       "name": "validator_deposit",
@@ -45,7 +45,7 @@
       "nonce": "0x1",
       "code_bytes": 6358,
       "code_keccak256": "0x6c029a231254fadb724d63be769f75eedd66362df034a3e663252b49d062a666",
-      "fixture": "bytecode/deposit/main.hex"
+      "fixture": "bytecode/deposit.hex"
     },
     {
       "name": "builder_deposit",
@@ -53,7 +53,7 @@
       "nonce": "0x1",
       "code_bytes": 628,
       "code_keccak256": "0x1dd29c1e0dbc3ab670d229dbd3438003ec9015c1df9058beeb64ff301b60b98d",
-      "fixture": "bytecode/builder_deposits/main.hex"
+      "fixture": "bytecode/builder_deposits.hex"
     },
     {
       "name": "builder_exit",
@@ -61,7 +61,7 @@
       "nonce": "0x1",
       "code_bytes": 458,
       "code_keccak256": "0x90a0b24eb190d6c50f00f6f751dc4c2778658abf3631aceb80586c43f8bd9f2f",
-      "fixture": "bytecode/builder_exits/main.hex"
+      "fixture": "bytecode/builder_exits.hex"
     },
     {
       "name": "deterministic_factory",
@@ -69,7 +69,7 @@
       "nonce": "0xf69c",
       "code_bytes": 69,
       "code_keccak256": "0x2fa86add0aed31f33a762c9d88e807c475bd51d0f52bd0955754b2608f7e4989",
-      "fixture": "bytecode/factory/main.hex"
+      "fixture": "bytecode/factory.hex"
     }
   ]
 }

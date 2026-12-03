@@ -5,7 +5,7 @@ its newly authored material. Upstream material retains its original terms.
 
 - `ethereum-execution` is an external dependency pinned to
   `ethereum/execution-specs@8fd0475c91acc1d2ccc5295a5167f6cbc7e9d7ca` (CC0-1.0).
-- The four original `bytecode/<contract>/main.hex` runtimes are extracted from that EELS revision.
+- The four original `bytecode/<contract>.hex` runtimes are extracted from that EELS revision.
   `tests/fixtures/sources.json` records exact paths and SHA-256 hashes.
 - Contract rules are based on EIPs 4788, 2935, 7002 and 7251, reviewed at
   `ethereum/EIPs@66cf1f2ba4455873a82a59798baa28684d957528` (CC0).
@@ -22,5 +22,5 @@ not a cryptographic verifier. The upstream source attribution is retained here.
 
 Additional fixtures carry separate provenance: `deposit-source.json` pins the
 CC0 Solidity deposit artifact; `builders-sources.json` pins sys-asm bytecode;
-`factory-sources.json` pins CC0 EIP-7997. `_eels_code.py` loads the canonical runtime files directly. The wheel installs
+`factory-sources.json` pins CC0 EIP-7997. `bytecode.py` loads the canonical runtime files directly. The wheel installs
 the same files as distribution data; no Python bytecode literals are maintained.

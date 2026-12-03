@@ -16,10 +16,10 @@ NAMES = (
 
 
 def load_runtime(name: str) -> bytes:
-    """Read one canonical main.hex, including from an installed wheel."""
+    """Read one named runtime hex file, including from an installed wheel."""
     if name not in NAMES:
         raise KeyError(name)
-    relative = f"bytecode/{name}/main.hex"
+    relative = f"bytecode/{name}.hex"
     source = Path(__file__).resolve().parents[2] / relative
     if source.is_file():
         return bytes.fromhex(source.read_text())

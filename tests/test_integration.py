@@ -16,7 +16,7 @@ from ethereum.state import EMPTY_CODE_HASH, Account
 from ethereum_types.numeric import U256, Uint
 
 from system_contracts import Fork
-from system_contracts._eels_code import CODE
+from system_contracts.bytecode import CODE
 from system_contracts.eels import (
     CANONICAL,
     INFRASTRUCTURE,

@@ -72,7 +72,7 @@ def register_deposit(monkeypatch):
         CODE,
         deposit.ADDRESS,
         bytes.fromhex(
-            (FIXTURES.parents[1] / "bytecode/deposit/main.hex").read_text()
+            (FIXTURES.parents[1] / "bytecode/deposit.hex").read_text()
         ),
     )
 

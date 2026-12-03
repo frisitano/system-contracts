@@ -28,6 +28,6 @@ def test_bytecode_fixtures_match_recorded_hashes():
     manifest = json.loads((directory / "sources.json").read_text())
     for name, source in manifest["contracts"].items():
         bytecode = bytes.fromhex(
-            (ROOT / "bytecode" / name / "main.hex").read_text()
+            (ROOT / "bytecode" / f"{name}.hex").read_text()
         )
         assert hashlib.sha256(bytecode).hexdigest() == source["sha256"]

@@ -26,9 +26,7 @@ USER = Address(b"\x12" * 20)
 OTHER = Address(b"\x34" * 20)
 CODE = {
     module.ADDRESS: bytes.fromhex(
-        (
-            Path(__file__).parents[1] / "bytecode" / name / "main.hex"
-        ).read_text()
+        (Path(__file__).parents[1] / "bytecode" / f"{name}.hex").read_text()
     )
     for name, module in [
         ("beacon_roots", beacon_roots),

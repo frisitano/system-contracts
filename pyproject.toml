@@ -37,11 +37,4 @@ files = ["src"]
 follow_imports = "silent"
 
 [tool.setuptools.data-files]
-"share/system-contracts/bytecode/beacon_roots" = ["bytecode/beacon_roots/main.hex"]
-"share/system-contracts/bytecode/builder_deposits" = ["bytecode/builder_deposits/main.hex"]
-"share/system-contracts/bytecode/builder_exits" = ["bytecode/builder_exits/main.hex"]
-"share/system-contracts/bytecode/consolidations" = ["bytecode/consolidations/main.hex"]
-"share/system-contracts/bytecode/deposit" = ["bytecode/deposit/main.hex"]
-"share/system-contracts/bytecode/factory" = ["bytecode/factory/main.hex"]
-"share/system-contracts/bytecode/history" = ["bytecode/history/main.hex"]
-"share/system-contracts/bytecode/withdrawals" = ["bytecode/withdrawals/main.hex"]
+"share/system-contracts/bytecode" = ["bytecode/*.hex"]

@@ -19,7 +19,7 @@ from ethereum.forks.prague.vm.precompiled_contracts.mapping import (
 )
 from ethereum.state import Address
 
-from ._eels_code import CODE
+from .bytecode import CODE
 from .forks.prague import (
     beacon_roots,
     consolidations,
