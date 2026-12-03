@@ -85,7 +85,7 @@ def test_real_proofs_message_packing_log_and_relay_match_bytecode(
     state, index
 ):
     data = request(index)
-    assert pq.PQBuilderRegistrationRequest.byte_length() == 2484
+    assert pq.BuilderRegistrationRequestInput.byte_length() == 2484
     assert registration_policy.registration_message(
         CHAIN_ID, Bytes48(data[:48]), Bytes32(data[48:80])
     ) == decode_hex(VECTORS["proofs"][index]["message"])

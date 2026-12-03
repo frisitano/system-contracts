@@ -18,7 +18,7 @@ already exist in the supplied account storage.
 """
 
 from hashlib import sha256
-from typing import NamedTuple, cast
+from typing import cast
 
 from eth_abi.abi import decode, encode
 from eth_abi.exceptions import DecodingError
@@ -37,6 +37,7 @@ from .....primitives import (
     word,
     write_storage,
 )
+from .types import ValidatorDepositRequest, ValidatorDepositRequestInput
 
 ADDRESS = Address(bytes.fromhex("00000000219ab540356cbb839cbe05303d7705fa"))
 # Storage: frontier branches[0..31], deposit_count[32], zero_hashes[33..64].
@@ -54,15 +55,6 @@ DEPOSIT_INTERFACE = bytes.fromhex("85640907")
 EVENT_TOPIC = keccak256(b"DepositEvent(bytes,bytes,bytes,bytes,bytes)")
 
 
-class DepositArguments(NamedTuple):
-    """Length-checked ABI fields; signature validity is separate."""
-
-    public_key: Bytes48
-    withdrawal_credentials: Bytes32
-    signature: Bytes96
-    deposit_data_root: Bytes32
-
-
 def hash_pair(data: bytes) -> Bytes32:
     """Use the same hashlib SHA-256 primitive as the EELS precompile."""
     return Bytes32(sha256(data).digest())
@@ -73,7 +65,7 @@ def encode_bytes(values: tuple[bytes, ...]) -> bytes:
     return encode(("bytes",) * len(values), values)
 
 
-def decode_deposit(data: bytes) -> DepositArguments:
+def decode_deposit(data: bytes) -> ValidatorDepositRequestInput:
     """Decode the selector-free deposit ABI without strict byte padding.
 
     Solidity 0.6.11 accepts unaligned/overlapping tails and does not require
@@ -109,7 +101,7 @@ def decode_deposit(data: bytes) -> DepositArguments:
     require(len(public_key) == 48, "invalid pubkey length")
     require(len(credentials) == 32, "invalid withdrawal credentials length")
     require(len(signature) == 96, "invalid signature length")
-    return DepositArguments(
+    return ValidatorDepositRequestInput(
         Bytes48(public_key),
         Bytes32(credentials),
         Bytes96(signature),
@@ -147,7 +139,7 @@ def get_deposit_root(evm: Evm) -> bytes:
 def deposit(evm: Evm) -> bytes:
     """Validate DepositData, emit its event and update the Merkle frontier."""
     data: bytes = evm.message.data[4:]
-    request: DepositArguments = decode_deposit(data)
+    request: ValidatorDepositRequestInput = decode_deposit(data)
     pubkey: Bytes48 = request.public_key
     credentials: Bytes32 = request.withdrawal_credentials
     signature: Bytes96 = request.signature
@@ -164,11 +156,15 @@ def deposit(evm: Evm) -> bytes:
 
     # Events carry little-endian amount/index, unlike EVM storage words.
     count: U256 = read_storage(evm, COUNT_SLOT)
-    amount_gwei = U64(amount)
-    amount_bytes: Bytes8 = amount_gwei.to_le_bytes8()
-    index_bytes: Bytes8 = U64.from_be_bytes(
-        count.to_be_bytes32()[-8:]
-    ).to_le_bytes8()
+    record = ValidatorDepositRequest(
+        pubkey,
+        credentials,
+        U64(amount),
+        signature,
+        U64.from_be_bytes(count.to_be_bytes32()[-8:]),
+    )
+    amount_bytes: Bytes8 = record.amount_gwei.to_le_bytes8()
+    index_bytes: Bytes8 = record.index.to_le_bytes8()
 
     # Preserve deployed ordering: the journal rolls this log back on failure.
     require_writable(evm)
@@ -177,7 +173,13 @@ def deposit(evm: Evm) -> bytes:
             evm.message.current_target,
             (Bytes32(EVENT_TOPIC),),
             encode_bytes(
-                (pubkey, credentials, amount_bytes, signature, index_bytes)
+                (
+                    record.public_key,
+                    record.withdrawal_credentials,
+                    amount_bytes,
+                    record.signature,
+                    index_bytes,
+                )
             ),
         ),
     )

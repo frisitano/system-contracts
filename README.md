@@ -123,3 +123,6 @@ workloads using this research adapter.
 - [Machine-readable catalogue](api/contracts.json)
 - [Inventory and exclusions](docs/inventory.md)
 - [Third-party provenance](THIRD_PARTY.md)
+
+Request schema names, input/output encodings and Engine API transport boundaries
+are listed in [Contract request types](docs/request-types.md).

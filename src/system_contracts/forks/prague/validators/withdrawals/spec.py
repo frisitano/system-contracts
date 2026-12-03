@@ -13,45 +13,27 @@ amount. The EL contract retains attached value, including overpayment. Its raw
 56-byte wire input has no Solidity function selector.
 """
 
-from dataclasses import dataclass
-
 from ethereum.forks.prague.vm import Evm
 from ethereum.state import Address
-from ethereum_types.bytes import Bytes48
-from ethereum_types.numeric import U64, U256
+from ethereum_types.numeric import U256
 
-from .....packed import PackedRecord
 from .....primitives import SYSTEM_ADDRESS, require, word
 from .....utils.queue import dequeue, enqueue
 from ..fees import finish_block, get_fee
+from .types import ValidatorWithdrawalRequest, ValidatorWithdrawalRequestInput
 
 ADDRESS = Address(bytes.fromhex("00000961ef480eb55e80d19ad83579a64c007002"))
 MAX_REQUESTS_PER_BLOCK = 16
 TARGET_REQUESTS_PER_BLOCK = 2
 
 
-@dataclass(frozen=True)
-class WithdrawalRequest(PackedRecord):
-    """Validated wire fields; byte widths do not establish CL eligibility."""
-
-    public_key: Bytes48
-    amount_gwei: U64
-
-
-@dataclass(frozen=True)
-class WithdrawalRecord(PackedRecord):
-    """Consensus-facing record adds the authenticated EL caller."""
-
-    source_address: Address
-    public_key: Bytes48
-    amount_gwei: U64
-
-
 def add_withdrawal_request(evm: Evm) -> bytes:
     """Queue a 48-byte validator key and big-endian uint64 amount."""
     # Decode the exact raw request before checking its admission payment.
-    request: WithdrawalRequest = WithdrawalRequest.decode(
-        evm.message.data, byteorder="big"
+    request: ValidatorWithdrawalRequestInput = (
+        ValidatorWithdrawalRequestInput.decode(
+            evm.message.data, byteorder="big"
+        )
     )
 
     # Request fees are retained ETH, separate from transaction gas.
@@ -70,7 +52,7 @@ def read_withdrawal_requests(evm: Evm) -> bytes:
     records: list[bytes] = dequeue(evm, 3, MAX_REQUESTS_PER_BLOCK, 56)
     # Admission/storage use BE amount; consensus request encoding uses LE.
     output: bytes = b"".join(
-        WithdrawalRecord.decode(record, byteorder="big").encode(
+        ValidatorWithdrawalRequest.decode(record, byteorder="big").encode(
             byteorder="little"
         )
         for record in records

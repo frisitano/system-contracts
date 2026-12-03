@@ -12,45 +12,30 @@ by this contract: it stores a request that later consensus processing may act
 on.
 """
 
-from dataclasses import dataclass
-
 from ethereum.forks.prague.vm import Evm
 from ethereum.state import Address
-from ethereum_types.bytes import Bytes48
 from ethereum_types.numeric import U256
 
-from .....packed import PackedRecord
 from .....primitives import SYSTEM_ADDRESS, require, word
 from .....utils.queue import dequeue, enqueue
 from ..fees import finish_block, get_fee
+from .types import (
+    ValidatorConsolidationRequest,
+    ValidatorConsolidationRequestInput,
+)
 
 ADDRESS = Address(bytes.fromhex("0000bbddc7ce488642fb579f8b00f3a590007251"))
 MAX_REQUESTS_PER_BLOCK = 2
 TARGET_REQUESTS_PER_BLOCK = 1
 
 
-@dataclass(frozen=True)
-class ConsolidationRequest(PackedRecord):
-    """Validated wire fields; byte widths do not establish CL eligibility."""
-
-    source_public_key: Bytes48
-    target_public_key: Bytes48
-
-
-@dataclass(frozen=True)
-class ConsolidationRecord(PackedRecord):
-    """Consensus-facing keys prefixed with the submitting EL address."""
-
-    source_address: Address
-    source_public_key: Bytes48
-    target_public_key: Bytes48
-
-
 def add_consolidation_request(evm: Evm) -> bytes:
     """Queue the caller and two 48-byte validator public keys."""
     # Decode the exact raw request before checking its admission payment.
-    request: ConsolidationRequest = ConsolidationRequest.decode(
-        evm.message.data, byteorder="big"
+    request: ValidatorConsolidationRequestInput = (
+        ValidatorConsolidationRequestInput.decode(
+            evm.message.data, byteorder="big"
+        )
     )
 
     # Request fees are retained ETH, separate from transaction gas.
@@ -71,7 +56,7 @@ def process_consolidation_requests(evm: Evm) -> bytes:
     # Price the block's admissions and reset its count after the FIFO drain.
     finish_block(evm, TARGET_REQUESTS_PER_BLOCK)
     return b"".join(
-        ConsolidationRecord.decode(record, byteorder="big").encode(
+        ValidatorConsolidationRequest.decode(record, byteorder="big").encode(
             byteorder="little"
         )
         for record in records

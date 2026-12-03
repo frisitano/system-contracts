@@ -10,24 +10,24 @@ from ethereum_types.bytes import Bytes32, Bytes48, Bytes96
 from ethereum_types.numeric import U64, U256
 
 from system_contracts.drafts.leanxmss.types import XmssSignature
-from system_contracts.drafts.validators.pq_voluntary_exit.spec import (
+from system_contracts.drafts.validators.pq_voluntary_exit.types import (
     XMSSExitRequest,
     XMSSExitRequestInput,
 )
-from system_contracts.forks.amsterdam.builders.deposits.spec import (
+from system_contracts.forks.amsterdam.builders.deposits.types import (
     BuilderDepositRequest,
 )
-from system_contracts.forks.amsterdam.builders.exits.spec import (
-    BuilderExitRecord,
+from system_contracts.forks.amsterdam.builders.exits.types import (
     BuilderExitRequest,
+    BuilderExitRequestInput,
 )
-from system_contracts.forks.prague.validators.consolidations.spec import (
-    ConsolidationRecord,
-    ConsolidationRequest,
+from system_contracts.forks.prague.validators.consolidations.types import (
+    ValidatorConsolidationRequest,
+    ValidatorConsolidationRequestInput,
 )
-from system_contracts.forks.prague.validators.withdrawals.spec import (
-    WithdrawalRecord,
-    WithdrawalRequest,
+from system_contracts.forks.prague.validators.withdrawals.types import (
+    ValidatorWithdrawalRequest,
+    ValidatorWithdrawalRequestInput,
 )
 from system_contracts.packed import ByteOrder, PackedRecord
 
@@ -63,25 +63,29 @@ def test_builder_golden_endian_formats_and_return_type() -> None:
 def test_withdrawal_output_adds_caller_and_changes_only_amount_order() -> None:
     key = Bytes48(b"k" * 48)
     caller = Address(b"a" * 20)
-    request = WithdrawalRequest.decode(
+    request = ValidatorWithdrawalRequestInput.decode(
         key + bytes.fromhex("0102030405060708"), byteorder="big"
     )
-    record = WithdrawalRecord(caller, request.public_key, request.amount_gwei)
+    record = ValidatorWithdrawalRequest(
+        caller, request.public_key, request.amount_gwei
+    )
     wire = record.encode(byteorder="little")
     assert wire == caller + key + bytes.fromhex("0807060504030201")
-    assert WithdrawalRecord.decode(wire, byteorder="little") == record
+    assert (
+        ValidatorWithdrawalRequest.decode(wire, byteorder="little") == record
+    )
 
 
 @pytest.mark.parametrize(
     "record,size",
     [
         (BuilderDepositRequest, 184),
-        (BuilderExitRequest, 48),
-        (BuilderExitRecord, 68),
-        (WithdrawalRequest, 56),
-        (WithdrawalRecord, 76),
-        (ConsolidationRequest, 96),
-        (ConsolidationRecord, 116),
+        (BuilderExitRequestInput, 48),
+        (BuilderExitRequest, 68),
+        (ValidatorWithdrawalRequestInput, 56),
+        (ValidatorWithdrawalRequest, 76),
+        (ValidatorConsolidationRequestInput, 96),
+        (ValidatorConsolidationRequest, 116),
         (XMSSExitRequestInput, 2452),
         (XMSSExitRequest, 68),
     ],
@@ -110,7 +114,7 @@ def test_runtime_construction_rejects_untyped_values() -> None:
     with pytest.raises(TypeError):
         WordRecord(cast(U256, 1))
     with pytest.raises(TypeError):
-        BuilderExitRequest(cast(Bytes48, bytes(48)))
+        BuilderExitRequestInput(cast(Bytes48, bytes(48)))
 
 
 def test_unsupported_schema_is_a_programming_error() -> None:
@@ -158,4 +162,89 @@ def test_exit_inputs_and_cl_records_have_distinct_fields() -> None:
             xmss_output.encode(byteorder="little"), byteorder="little"
         ),
         XMSSExitRequest,
+    )
+
+
+def test_registration_input_output_projection() -> None:
+    from ethereum_types.bytes import Bytes64
+
+    from system_contracts.drafts.builders.pq_registration.types import (
+        BuilderRegistrationRequest,
+        BuilderRegistrationRequestInput,
+    )
+    from system_contracts.drafts.validators.pq_registration.types import (
+        ValidatorRegistrationRequest,
+        ValidatorRegistrationRequestInput,
+    )
+
+    source = Address(b"a" * 20)
+    key = Bytes48(b"k" * 48)
+    pq = Bytes64(bytes(range(64)))
+    proof = XmssSignature(bytes(2404))
+    validator_input = ValidatorRegistrationRequestInput(key, pq, proof)
+    validator_output = ValidatorRegistrationRequest(
+        source, validator_input.validator_pubkey, validator_input.pq_data
+    )
+    assert validator_input.byte_length() == 2516
+    assert validator_output.byte_length() == 132
+    assert validator_output.encode(byteorder="big") == source + key + pq
+    assert "signature" not in {
+        item.name for item in fields(ValidatorRegistrationRequest)
+    }
+    builder_input = BuilderRegistrationRequestInput(
+        key, Bytes32(pq[:32]), proof
+    )
+    builder_output = BuilderRegistrationRequest(
+        source, builder_input.builder_pubkey, builder_input.pq_data
+    )
+    assert builder_input.byte_length() == 2484
+    assert builder_output.byte_length() == 100
+    assert builder_output.encode(byteorder="big") == source + key + pq[:32]
+    assert "signature" not in {
+        item.name for item in fields(BuilderRegistrationRequest)
+    }
+
+
+def test_deposit_output_matches_eels_event_extraction() -> None:
+    from ethereum.forks.prague.requests import extract_deposit_data
+
+    from system_contracts.forks.muir_glacier.validators.deposit.spec import (
+        encode_bytes,
+    )
+    from system_contracts.forks.muir_glacier.validators.deposit.types import (
+        ValidatorDepositRequest,
+        ValidatorDepositRequestInput,
+    )
+
+    calldata = ValidatorDepositRequestInput(
+        Bytes48(b"k" * 48),
+        Bytes32(b"c" * 32),
+        Bytes96(b"s" * 96),
+        Bytes32(b"r" * 32),
+    )
+    record = ValidatorDepositRequest(
+        calldata.public_key,
+        calldata.withdrawal_credentials,
+        U64(0x0102030405060708),
+        calldata.signature,
+        U64(17),
+    )
+    event_data = encode_bytes(
+        (
+            record.public_key,
+            record.withdrawal_credentials,
+            record.amount_gwei.to_le_bytes8(),
+            record.signature,
+            record.index.to_le_bytes8(),
+        )
+    )
+    assert record.byte_length() == 192
+    assert record.encode(byteorder="little") == extract_deposit_data(
+        event_data
+    )
+    assert (
+        ValidatorDepositRequest.decode(
+            record.encode(byteorder="little"), byteorder="little"
+        )
+        == record
     )

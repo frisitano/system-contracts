@@ -9,6 +9,7 @@ from ethereum.forks.prague.vm.exceptions import Revert
 from ethereum_types.bytes import Bytes32
 from ethereum_types.numeric import U64
 
+from system_contracts.drafts.leanxmss.types import XmssSignature
 from system_contracts.drafts.validators.pq_voluntary_exit import spec as pq
 from system_contracts.primitives import SYSTEM_ADDRESS
 from system_contracts.utils import queue
@@ -86,7 +87,7 @@ def test_real_xmss_rejects_changed_epoch_and_legacy_no_epoch_signature():
         U64(0),
         U64(old["validatorIndex"]),
         Bytes32(unhex(old["xmssPubkey"])),
-        pq.XmssSignature(unhex(old["signature"])),
+        XmssSignature(unhex(old["signature"])),
     ).encode(byteorder="little")
     assert isinstance(
         run(

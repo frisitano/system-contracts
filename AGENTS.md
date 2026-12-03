@@ -12,7 +12,10 @@ readability and explicit state transitions over performance or abstractions.
   deployment. Keep drafts distinct. Share types and helpers only when reused;
   keep contract-specific schemas and fork policies local.
 - Colocate each contract in a package with spec.py and its pinned runtime.hex;
-  keep __init__ small and link the originating EIP/source. Only the genuine
+  keep __init__ small and link the originating EIP/source. Define contract
+  calldata/output schemas in types.py and import them into spec.py; use Input
+  for calldata and Request for CL-facing records, sharing identical fields
+  where encodings can be selected explicitly. Only the genuine
   selector-based validator deposit ABI needs interface.sol. Document raw call
   formats in Python/docs, never invent ABI selectors.
 - Use the pinned execution-specs types and state implementation, not parallel

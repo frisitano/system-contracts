@@ -333,11 +333,11 @@ def test_all_four_input_words_are_retained_without_signature():
     for offset in range(4):
         expected = payload[32 * offset : 32 * (offset + 1)].ljust(32, b"\0")
         assert word(load(state, 5 + offset)) == expected
-    assert pq.PQRegistrationRequest.byte_length() == 2516
+    assert pq.ValidatorRegistrationRequestInput.byte_length() == 2516
     assert (
-        pq.PQRegistrationRequest.decode(data, byteorder="big").encode(
-            byteorder="big"
-        )
+        pq.ValidatorRegistrationRequestInput.decode(
+            data, byteorder="big"
+        ).encode(byteorder="big")
         == data
     )
 

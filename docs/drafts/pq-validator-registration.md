@@ -26,7 +26,7 @@ not the primary registration reference. The exit draft remains separately pinned
 Raw calldata is exactly 2516 bytes: validator BLS key (48), PQ material (64),
 then leanXMSS proof (2404). The first 32 PQ bytes are the XMSS public key; the
 remaining 32 bytes have no assigned meaning here. There is no function selector
-or ABI padding. `PQRegistrationRequest` declares these fixed-width fields.
+or ABI padding. `ValidatorRegistrationRequestInput` declares these fixed-width fields.
 
 The proof's first four bytes must encode leaf **0**, little-endian. Its digest is
 `keccak256(POP_DOMAIN ++ chain_id32_BE ++ validator_pubkey48 ++ xmss_public_key32)`,

@@ -16,18 +16,16 @@ Python dependency. No activation or production native-verifier assurance is
 asserted. This draft is absent from deployed-fork registries.
 """
 
-from dataclasses import dataclass
-
 from ethereum.forks.prague.vm import Evm
-from ethereum_types.bytes import Bytes32, Bytes48
+from ethereum_types.bytes import Bytes32
 from ethereum_types.numeric import U256
 
-from ....packed import PackedRecord
 from ....primitives import SYSTEM_ADDRESS, require, word
 from ....utils.queue import enqueue
 from ...leanxmss.spec import verify_leaf_zero as verify_xmss_default
-from ...leanxmss.types import SIGNATURE_LENGTH, XmssSignature, XmssVerifier
+from ...leanxmss.types import SIGNATURE_LENGTH, XmssVerifier
 from ...registration import check_proof, get_fee, process_system_call
+from .types import BuilderRegistrationRequest, BuilderRegistrationRequestInput
 
 INPUT_LENGTH = 80
 REQUEST_LENGTH = INPUT_LENGTH + SIGNATURE_LENGTH
@@ -38,20 +36,11 @@ MAX_REQUESTS_PER_BLOCK = 1024
 SOURCE_REVISION = "032311a17d2478576c7711006380c3876cba534d"
 
 
-@dataclass(frozen=True)
-class PQBuilderRegistrationRequest(PackedRecord):
-    """Raw builder key, XMSS key and proof; CL authority remains separate."""
-
-    builder_pubkey: Bytes48
-    pq_data: Bytes32
-    signature: XmssSignature
-
-
 def check_signature(
     request: bytes, chain_id: U256, verify_xmss: XmssVerifier
-) -> None:
+) -> BuilderRegistrationRequestInput:
     """Decode this role's exact layout, then use the common PoP verifier."""
-    decoded = PQBuilderRegistrationRequest.decode(request, byteorder="big")
+    decoded = BuilderRegistrationRequestInput.decode(request, byteorder="big")
     check_proof(
         chain_id,
         decoded.builder_pubkey,
@@ -59,6 +48,8 @@ def check_signature(
         decoded.signature,
         verify_xmss,
     )
+
+    return decoded
 
 
 def add_pq_registration_request(
@@ -72,11 +63,14 @@ def add_pq_registration_request(
     require(evm.message.value >= fee, "fee")
 
     # Verify possession before any request or admission count is persisted.
-    check_signature(evm.message.data, chain_id, verify_xmss)
+    request = check_signature(evm.message.data, chain_id, verify_xmss)
+    record = BuilderRegistrationRequest(
+        evm.message.caller, request.builder_pubkey, request.pq_data
+    )
 
     # The upstream queue shares EIP-8282's four header slots and four-word
     # caller-prefixed records. Its last word excludes all proof bytes.
-    enqueue(evm, evm.message.data[:INPUT_LENGTH], 4, caller=True)
+    enqueue(evm, record.encode(byteorder="big")[20:], 4, caller=True)
     return b""
 
 

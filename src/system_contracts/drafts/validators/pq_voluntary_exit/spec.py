@@ -10,20 +10,17 @@ churn. Legacy PR14 signatures cannot be upgraded by reusing their one-time
 leaf. Callers merely relay requests. No deployed address/runtime is supplied.
 """
 
-from dataclasses import dataclass
-
 from ethereum.crypto.hash import keccak256
 from ethereum.forks.prague.vm import Evm
-from ethereum.state import Address
 from ethereum_types.bytes import Bytes4, Bytes32
-from ethereum_types.numeric import U64, U256
+from ethereum_types.numeric import U256
 
-from ....packed import PackedRecord
 from ....primitives import SYSTEM_ADDRESS, require, word
 from ....utils.fees import finish_block, get_fee
 from ....utils.queue import dequeue, enqueue
 from ...leanxmss.spec import verify as verify_xmss_default
-from ...leanxmss.types import SIGNATURE_LENGTH, XmssSignature, XmssVerifier
+from ...leanxmss.types import SIGNATURE_LENGTH, XmssVerifier
+from .types import XMSSExitRequest, XMSSExitRequestInput
 
 EXIT_DOMAIN = bytes(keccak256(b"leanXMSS voluntary exit v1"))
 EXIT_LEAF_INDEX = 1
@@ -33,26 +30,6 @@ REQUEST_LENGTH = INPUT_LENGTH + SIGNATURE_LENGTH
 SLOTS_PER_REQUEST = U256(3)
 TARGET_REQUESTS_PER_BLOCK = 2
 MAX_REQUESTS_PER_BLOCK = 16
-
-
-@dataclass(frozen=True)
-class XMSSExitRequestInput(PackedRecord):
-    """XMSS v1 body with signed earliest epoch; CL checks authority."""
-
-    epoch: U64
-    validator_index: U64
-    public_key: Bytes32
-    signature: XmssSignature
-
-
-@dataclass(frozen=True)
-class XMSSExitRequest(PackedRecord):
-    """CL-facing verified XMSS identity, without its large signature."""
-
-    source_address: Address
-    epoch: U64
-    validator_index: U64
-    public_key: Bytes32
 
 
 def exit_message(chain_id: U256, validator_input: bytes) -> Bytes32:
