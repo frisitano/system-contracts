@@ -1,5 +1,7 @@
 """Specify the proposed PR-14 leanXMSS voluntary-exit request contract.
 
+Reference: https://github.com/ethereum/leanxmss-evm-verifier/pull/14
+
 Pin: ethereum/leanxmss-evm-verifier@593b5927a228ccc59fcdff11a4934e50e52e0afc.
 This module is deliberately absent from every deployed-fork registry.
 
@@ -21,8 +23,8 @@ from ethereum.forks.prague.vm import Evm
 from ethereum_types.bytes import Bytes4, Bytes32, FixedBytes
 from ethereum_types.numeric import U64, U256
 
-from ...packed import PackedRecord
-from ...primitives import (
+from ....packed import PackedRecord
+from ....primitives import (
     SYSTEM_ADDRESS,
     emit_log,
     read_storage,

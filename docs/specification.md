@@ -1,6 +1,6 @@
 # Specification structure
 
-`forks/<fork>/<domain>/` contains contract operations and `execute(evm: Evm) -> None`
+`forks/<fork>/<domain>/<contract>/spec.py` contains contract operations and `execute(evm: Evm) -> None`
 entrypoints. The frame, message, block/transaction environment, logs, errors and
 state are the actual pinned Prague EELS objects. There is no parallel Context,
 Call or Result abstraction. Imports identify the interpreter/type version used;
@@ -68,3 +68,21 @@ fields and invalid constructed objects are host programming errors. Dataclass
 schemas are trusted source declarations, not untrusted input. Runtime field
 width/type checks establish representation only, never cryptographic validity,
 CL authorization, gas equivalence or protocol activation.
+
+
+## Colocated contract artifacts
+
+Each deployed contract package holds its Python spec, descriptive Solidity
+interface and pinned runtime. The resource loader uses importlib.resources;
+source and installed wheels use the same files, without root-data fallbacks.
+Small __init__ files avoid importing specs during resource lookup. Shared queue
+helpers stay at domain level. EIP/source links appear at the top of spec.py.
+Draft PQ has no fabricated runtime; its spec/interface are labelled experimental.
+
+Raw-calldata interface.sol files declare fallback(bytes), receiving the entire
+msg.data and returning raw bytes. Their generated ABI does not describe the
+packed fields: NatSpec explicitly records widths, byte order, ETH/value rules,
+public queries and privileged operations. Standard ABI encoding of a named
+function or a tuple would be incorrect for these entrypoints. Validator deposit
+retains its genuine selector/event ABI. Interface compilation validates syntax,
+not equivalence to the assembly runtime or its source compiler configuration.

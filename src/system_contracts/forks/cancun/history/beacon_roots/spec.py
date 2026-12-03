@@ -1,5 +1,7 @@
 """EIP-4788: expose parent beacon-block roots to EVM callers.
 
+Reference: https://eips.ethereum.org/EIPS/eip-4788
+
 A privileged block-processing call records the parent beacon root under the
 current execution timestamp. Public calls supply that timestamp, not a slot or
 block number. Two parallel rings retain timestamps and roots; the timestamp
@@ -15,7 +17,7 @@ from ethereum.state import Address
 from ethereum_types.bytes import Bytes32
 from ethereum_types.numeric import U256
 
-from ....primitives import (
+from .....primitives import (
     SYSTEM_ADDRESS,
     calldata_word,
     read_storage,

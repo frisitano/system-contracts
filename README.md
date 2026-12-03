@@ -15,13 +15,13 @@ contract interfaces, not JSON-RPC methods or a new wire ABI.
 
 | Contract | Reference | Routing |
 | --- | --- | --- |
-| Beacon roots, EIP-4788 | `forks/cancun/history/beacon_roots.py` | Cancun/Prague reference registry |
-| Validator deposit | `forks/muir_glacier/validators/deposit.py` | Cancun/Prague reference registry |
-| History, EIP-2935 | `forks/prague/history/block_hashes.py` | Prague reference registry |
-| Withdrawal requests, EIP-7002 | `forks/prague/validators/withdrawals.py` | Prague reference registry |
-| Consolidation requests, EIP-7251 | `forks/prague/validators/consolidations.py` | Prague reference registry |
+| Beacon roots, EIP-4788 | `forks/cancun/history/beacon_roots/spec.py` | Cancun/Prague reference registry |
+| Validator deposit | `forks/muir_glacier/validators/deposit/spec.py` | Cancun/Prague reference registry |
+| History, EIP-2935 | `forks/prague/history/block_hashes/spec.py` | Prague reference registry |
+| Withdrawal requests, EIP-7002 | `forks/prague/validators/withdrawals/spec.py` | Prague reference registry |
+| Consolidation requests, EIP-7251 | `forks/prague/validators/consolidations/spec.py` | Prague reference registry |
 | Builder deposits and exits, EIP-8282 | `forks/amsterdam/builders/` | Explicit opt-in; no active Prague system hooks |
-| Deterministic factory, EIP-7997 | `forks/prague/deployment/factory.py` | Separate deployment infrastructure |
+| Deterministic factory, EIP-7997 | `forks/prague/deployment/factory/spec.py` | Separate deployment infrastructure |
 
 These cover the seven deployed consensus-facing bytecode contracts in our
 [fixed-block mainnet inventory](docs/inventory.md), plus the deterministic
@@ -45,16 +45,28 @@ Contract definitions are grouped within each fork by responsibility:
 Queue helpers stay with their consumers. The proposed PQ exit stays separately
 under `drafts/validators`; grouping it does not imply deployment or activation.
 
-## Bytecode
+## Contract packages
 
-Canonical deployed runtime lives in `bytecode/<contract>.hex`, with one named file per contract.
-The package and tests load these same files; Python runtime literals are not
-maintained separately. Provenance manifests and non-bytecode test vectors stay
-in `tests/fixtures`.
+Each deployed contract has its own package within its fork/domain, containing
+`spec.py`, `interface.sol`, `runtime.hex` and a small `__init__.py`. Later fork
+registries import the same original spec. Module docstrings link to originating
+EIPs; deposit and experimental PQ definitions identify their canonical sources
+without inventing a single originating EIP.
 
-In sys-asm, `ctor.hex` is deployment/init code, while `main.hex` is the runtime
-it returns for storage at the contract address. This repository currently keeps
-runtime only; no constructor bytecode is synthesized or implied.
+`bytecode.py` reads colocated runtime data with `importlib.resources`, identically
+in a checkout and installed wheel. Interfaces did not generate these canonical
+bytes. Only runtime is retained; constructors are not synthesized. Provenance
+manifests and non-bytecode vectors remain under `tests/fixtures`. The PQ draft
+has no pinned deployed runtime and therefore no runtime.hex.
+
+Validator deposit's Solidity interface declares its existing ABI. Other `.sol`
+interfaces declare selectorless fallback entrypoints and document the exact
+packed public input, attached value and unwrapped raw output. Callers use
+low-level call/staticcall; named selector-bearing methods are not invented.
+These declarations document the call surface, not a replacement implementation;
+packed field layouts and protocol checks are described in NatSpec/spec.py,
+not encoded into a conventional named-function ABI. Privileged system paths are
+explicitly distinct from ordinary caller entry.
 
 ## Run
 

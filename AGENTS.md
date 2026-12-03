@@ -10,6 +10,9 @@ readability and explicit state transitions over performance or abstractions.
   reuse that definition; add another version only when contract behavior changes.
 - Group contracts within each fork by validators, builders, history or
   deployment. Keep queue helpers beside their consumers and drafts distinct.
+- Colocate each contract in a package with spec.py, interface.sol and its
+  pinned runtime.hex; keep __init__ small and link the originating EIP/source.
+  Raw interfaces must document low-level calls, never invent ABI selectors.
 - Use the pinned execution-specs types and state implementation, not parallel
   account/storage models. Keep the semantic/gas boundary explicit.
 - Use EELS fixed-width request fields and explicit local annotations in handlers.

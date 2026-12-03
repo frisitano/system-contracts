@@ -2,9 +2,11 @@
 
 import hashlib
 import json
+from importlib.resources import files as runtime_files
 from pathlib import Path
 
 from system_contracts import CONTRACTS, Fork
+from system_contracts.bytecode import CONTRACT_PACKAGES
 
 ROOT = Path(__file__).parents[1]
 
@@ -28,6 +30,8 @@ def test_bytecode_fixtures_match_recorded_hashes():
     manifest = json.loads((directory / "sources.json").read_text())
     for name, source in manifest["contracts"].items():
         bytecode = bytes.fromhex(
-            (ROOT / "bytecode" / f"{name}.hex").read_text()
+            runtime_files(CONTRACT_PACKAGES[name])
+            .joinpath("runtime.hex")
+            .read_text()
         )
         assert hashlib.sha256(bytecode).hexdigest() == source["sha256"]

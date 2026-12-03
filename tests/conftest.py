@@ -1,6 +1,6 @@
 """Provide independent EELS states for semantic and bytecode execution."""
 
-from pathlib import Path
+from importlib.resources import files as runtime_files
 
 import pytest
 from ethereum.forks.prague.state_tracker import (
@@ -14,19 +14,28 @@ from ethereum.state_mpt import State
 from ethereum_types.numeric import U256, Uint
 
 from system_contracts import CONTRACTS, Fork
-from system_contracts.forks.cancun.history import beacon_roots
-from system_contracts.forks.muir_glacier.validators import deposit
-from system_contracts.forks.prague.history import block_hashes as history
-from system_contracts.forks.prague.validators import (
-    consolidations,
-    withdrawals,
+from system_contracts.bytecode import CONTRACT_PACKAGES
+from system_contracts.forks.cancun.history.beacon_roots import (
+    spec as beacon_roots,
+)
+from system_contracts.forks.muir_glacier.validators.deposit import (
+    spec as deposit,
+)
+from system_contracts.forks.prague.history.block_hashes import spec as history
+from system_contracts.forks.prague.validators.consolidations import (
+    spec as consolidations,
+)
+from system_contracts.forks.prague.validators.withdrawals import (
+    spec as withdrawals,
 )
 
 USER = Address(b"\x12" * 20)
 OTHER = Address(b"\x34" * 20)
 CODE = {
     module.ADDRESS: bytes.fromhex(
-        (Path(__file__).parents[1] / "bytecode" / f"{name}.hex").read_text()
+        runtime_files(CONTRACT_PACKAGES[name])
+        .joinpath("runtime.hex")
+        .read_text()
     )
     for name, module in [
         ("beacon_roots", beacon_roots),

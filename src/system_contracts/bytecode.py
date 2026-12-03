@@ -1,43 +1,30 @@
-"""Read canonical deployed runtime bytes without a second literal copy.
+"""Read runtime.hex beside each contract spec using package resources.
 
-The root bytecode directory holds runtime only, not deployment constructors.
-Source checkouts read those files directly. Wheels install them as distribution
-data, located through the package's recorded file metadata. Both paths decode
-the same hex format; provenance manifests supply independently recorded hashes.
-
-Names are restricted to this reference catalogue. Loading bytes does not deploy
-an account, initialize its storage or activate privileged system calls.
+These are canonical deployed runtimes, not compiled interface files. Loading
+them neither deploys accounts nor initializes constructor state. Drafts without
+a pinned runtime remain outside this catalogue.
 """
 
-from importlib.metadata import distribution
-from pathlib import Path
+from importlib.resources import files
 
-NAMES = (
-    "beacon_roots",
-    "history",
-    "withdrawals",
-    "consolidations",
-    "deposit",
-    "builder_deposits",
-    "builder_exits",
-    "factory",
-)
+CONTRACT_PACKAGES = {
+    "beacon_roots": "system_contracts.forks.cancun.history.beacon_roots",
+    "history": "system_contracts.forks.prague.history.block_hashes",
+    "withdrawals": "system_contracts.forks.prague.validators.withdrawals",
+    "consolidations": (
+        "system_contracts.forks.prague.validators.consolidations"
+    ),
+    "deposit": "system_contracts.forks.muir_glacier.validators.deposit",
+    "builder_deposits": "system_contracts.forks.amsterdam.builders.deposits",
+    "builder_exits": "system_contracts.forks.amsterdam.builders.exits",
+    "factory": "system_contracts.forks.prague.deployment.factory",
+}
 
 
 def load_runtime(name: str) -> bytes:
-    """Read one named runtime hex file, including from an installed wheel."""
-    if name not in NAMES:
-        raise KeyError(name)
-    relative = f"bytecode/{name}.hex"
-    source = Path(__file__).resolve().parents[2] / relative
-    if source.is_file():
-        return bytes.fromhex(source.read_text())
-    package = distribution("system-contracts")
-    suffix = f"share/system-contracts/{relative}"
-    for entry in package.files or ():
-        if str(entry).endswith(suffix):
-            return bytes.fromhex(package.locate_file(entry).read_text())
-    raise FileNotFoundError(f"canonical runtime missing: {relative}")
+    """Load the same canonical bytes from a checkout or installed package."""
+    package = CONTRACT_PACKAGES[name]
+    return bytes.fromhex(files(package).joinpath("runtime.hex").read_text())
 
 
-CODE = {name: load_runtime(name) for name in NAMES}
+CODE = {name: load_runtime(name) for name in CONTRACT_PACKAGES}

@@ -1,5 +1,7 @@
 """EIP-7002: submit execution-layer requests for validator withdrawals.
 
+Reference: https://eips.ethereum.org/EIPS/eip-7002
+
 Public callers pay a request fee and supply a BLS public key plus an amount in
 gwei. Amount zero requests a full exit; nonzero requests a partial withdrawal.
 The contract records the submitting EL address, but does not establish that it
@@ -18,9 +20,9 @@ from ethereum.state import Address
 from ethereum_types.bytes import Bytes48
 from ethereum_types.numeric import U64, U256
 
-from ....packed import PackedRecord
-from ....primitives import SYSTEM_ADDRESS, require, word
-from .queue import dequeue, enqueue, finish_block, get_fee
+from .....packed import PackedRecord
+from .....primitives import SYSTEM_ADDRESS, require, word
+from ..queue import dequeue, enqueue, finish_block, get_fee
 
 ADDRESS = Address(bytes.fromhex("00000961ef480eb55e80d19ad83579a64c007002"))
 MAX_REQUESTS_PER_BLOCK = 16

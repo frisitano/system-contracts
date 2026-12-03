@@ -1,5 +1,7 @@
 """EIP-8282: queue builder exits with the submitting EL address.
 
+Reference: https://eips.ethereum.org/EIPS/eip-8282
+
 A public request contains a 48-byte builder BLS key. The contract charges an
 admission fee and records caller20 ++ key48; the CL decides whether that caller
 is authorized and whether the builder can exit. No BLS verification occurs
@@ -17,9 +19,9 @@ from ethereum.state import Address
 from ethereum_types.bytes import Bytes48
 from ethereum_types.numeric import U256
 
-from ....packed import PackedRecord
-from ....primitives import SYSTEM_ADDRESS, require, word
-from .queue import dequeue, enqueue, finish_block, get_fee
+from .....packed import PackedRecord
+from .....primitives import SYSTEM_ADDRESS, require, word
+from ..queue import dequeue, enqueue, finish_block, get_fee
 
 ADDRESS = Address(bytes.fromhex("000064d678505ad48f8ccb093bc65613800e8282"))
 MAX_REQUESTS_PER_BLOCK = 16

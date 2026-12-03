@@ -5,10 +5,13 @@ from ethereum.forks.prague.state_tracker import copy_tx_state
 
 from system_contracts import CONTRACTS, SYSTEM_ADDRESS, Fork
 from system_contracts.bytecode import CODE as RUNTIME
-from system_contracts.forks.amsterdam.builders import deposits, exits
-from system_contracts.forks.prague.validators import (
-    consolidations,
-    withdrawals,
+from system_contracts.forks.amsterdam.builders.deposits import spec as deposits
+from system_contracts.forks.amsterdam.builders.exits import spec as exits
+from system_contracts.forks.prague.validators.consolidations import (
+    spec as consolidations,
+)
+from system_contracts.forks.prague.validators.withdrawals import (
+    spec as withdrawals,
 )
 
 from .conftest import CODE, USER, new_state

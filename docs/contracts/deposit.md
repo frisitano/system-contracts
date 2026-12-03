@@ -3,7 +3,7 @@
 The mainnet validator deposit contract at
 `0x00000000219ab540356cBB839Cbe05303d7705Fa` accepts staking deposits and
 maintains a depth-32 append-only Merkle frontier. Its single definition lives under
-`forks/muir_glacier/validators/deposit.py`, identifying its deployment era.
+`forks/muir_glacier/validators/deposit/spec.py`, identifying its deployment era.
 Later fork registries reuse it; EELS frame/state imports remain Prague types.
 
 The readable source is

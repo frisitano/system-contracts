@@ -29,7 +29,9 @@
         }
       ],
       "domain": "history",
-      "reference_module": "forks/cancun/history/beacon_roots.py"
+      "reference_module": "forks/cancun/history/beacon_roots/spec.py",
+      "solidity_interface": "forks/cancun/history/beacon_roots/interface.sol",
+      "runtime": "forks/cancun/history/beacon_roots/runtime.hex"
     },
     {
       "name": "history",
@@ -54,7 +56,9 @@
         }
       ],
       "domain": "history",
-      "reference_module": "forks/prague/history/block_hashes.py"
+      "reference_module": "forks/prague/history/block_hashes/spec.py",
+      "solidity_interface": "forks/prague/history/block_hashes/interface.sol",
+      "runtime": "forks/prague/history/block_hashes/runtime.hex"
     },
     {
       "name": "withdrawals",
@@ -89,7 +93,9 @@
         }
       ],
       "domain": "validators",
-      "reference_module": "forks/prague/validators/withdrawals.py"
+      "reference_module": "forks/prague/validators/withdrawals/spec.py",
+      "solidity_interface": "forks/prague/validators/withdrawals/interface.sol",
+      "runtime": "forks/prague/validators/withdrawals/runtime.hex"
     },
     {
       "name": "consolidations",
@@ -124,7 +130,9 @@
         }
       ],
       "domain": "validators",
-      "reference_module": "forks/prague/validators/consolidations.py"
+      "reference_module": "forks/prague/validators/consolidations/spec.py",
+      "solidity_interface": "forks/prague/validators/consolidations/interface.sol",
+      "runtime": "forks/prague/validators/consolidations/runtime.hex"
     },
     {
       "name": "deposit",
@@ -160,7 +168,9 @@
         }
       ],
       "domain": "validators",
-      "reference_module": "forks/muir_glacier/validators/deposit.py"
+      "reference_module": "forks/muir_glacier/validators/deposit/spec.py",
+      "solidity_interface": "forks/muir_glacier/validators/deposit/interface.sol",
+      "runtime": "forks/muir_glacier/validators/deposit/runtime.hex"
     },
     {
       "name": "builder_deposits",
@@ -168,7 +178,7 @@
       "address": "0x0000bff46984e3725691fa540a8c7589300d8282",
       "forks": [],
       "status": "deployed at inventory snapshot; future system-hook activation not selected",
-      "reference_module": "forks/amsterdam/builders/deposits.py",
+      "reference_module": "forks/amsterdam/builders/deposits/spec.py",
       "operations": [
         {
           "name": "execute",
@@ -176,7 +186,9 @@
           "dispatch": "public empty fee query / raw request / privileged system drain"
         }
       ],
-      "domain": "builders"
+      "domain": "builders",
+      "solidity_interface": "forks/amsterdam/builders/deposits/interface.sol",
+      "runtime": "forks/amsterdam/builders/deposits/runtime.hex"
     },
     {
       "name": "builder_exits",
@@ -184,7 +196,7 @@
       "address": "0x000064d678505ad48f8ccb093bc65613800e8282",
       "forks": [],
       "status": "deployed at inventory snapshot; future system-hook activation not selected",
-      "reference_module": "forks/amsterdam/builders/exits.py",
+      "reference_module": "forks/amsterdam/builders/exits/spec.py",
       "operations": [
         {
           "name": "execute",
@@ -192,7 +204,9 @@
           "dispatch": "public empty fee query / raw request / privileged system drain"
         }
       ],
-      "domain": "builders"
+      "domain": "builders",
+      "solidity_interface": "forks/amsterdam/builders/exits/interface.sol",
+      "runtime": "forks/amsterdam/builders/exits/runtime.hex"
     }
   ],
   "infrastructure": [
@@ -200,11 +214,13 @@
       "name": "factory",
       "eip": 7997,
       "address": "0x4e59b44847b379578588920ca78fbf26c0b4956c",
-      "executor": "forks/prague/deployment/factory.py:execute(Evm)",
+      "executor": "forks/prague/deployment/factory/spec.py:execute(Evm)",
       "input": "salt32 ++ initcode",
       "output_bytes": 20,
       "status": "deployed infrastructure, not a privileged system hook",
-      "domain": "deployment"
+      "domain": "deployment",
+      "solidity_interface": "forks/prague/deployment/factory/interface.sol",
+      "runtime": "forks/prague/deployment/factory/runtime.hex"
     }
   ]
 }

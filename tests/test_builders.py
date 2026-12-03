@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from importlib.resources import files as runtime_files
 from pathlib import Path
 
 import pytest
@@ -10,10 +11,13 @@ from ethereum.state import EMPTY_CODE_HASH, Account
 from ethereum_types.numeric import U256, Uint
 
 from system_contracts import CONTRACTS, SYSTEM_ADDRESS, Fork
-from system_contracts.forks.amsterdam.builders import (
-    deposits as builder_deposits,
+from system_contracts.bytecode import CONTRACT_PACKAGES
+from system_contracts.forks.amsterdam.builders.deposits import (
+    spec as builder_deposits,
 )
-from system_contracts.forks.amsterdam.builders import exits as builder_exits
+from system_contracts.forks.amsterdam.builders.exits import (
+    spec as builder_exits,
+)
 from system_contracts.forks.amsterdam.builders.queue import INHIBITOR
 
 from .conftest import CODE, OTHER, USER, new_state
@@ -21,6 +25,10 @@ from .evm import run_bytecode
 from .helpers import Call, Storage, execute, word
 
 MODULES = [builder_deposits, builder_exits]
+RUNTIME_NAMES = {
+    builder_deposits: "builder_deposits",
+    builder_exits: "builder_exits",
+}
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
@@ -32,9 +40,11 @@ def isolated_builder_dispatch(monkeypatch):
     assert that Amsterdam is live on mainnet.
     """
     for module in MODULES:
-        name = "builder_" + module.__name__.rsplit(".", 1)[-1]
+        name = RUNTIME_NAMES[module]
         code = bytes.fromhex(
-            (FIXTURES.parents[1] / "bytecode" / f"{name}.hex").read_text()
+            runtime_files(CONTRACT_PACKAGES[name])
+            .joinpath("runtime.hex")
+            .read_text()
         )
         monkeypatch.setitem(CODE, module.ADDRESS, code)
         monkeypatch.setitem(
@@ -88,7 +98,9 @@ def test_fixture_provenance():
     sources = json.loads((FIXTURES / "builders-sources.json").read_text())
     for name, source in sources.items():
         code = bytes.fromhex(
-            (FIXTURES.parents[1] / "bytecode" / f"{name}.hex").read_text()
+            runtime_files(CONTRACT_PACKAGES[name])
+            .joinpath("runtime.hex")
+            .read_text()
         )
         assert hashlib.sha256(code).hexdigest() == source["sha256"]
         assert source["mainnet_block"] == 26548293

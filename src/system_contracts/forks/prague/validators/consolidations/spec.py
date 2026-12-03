@@ -1,5 +1,7 @@
 """EIP-7251: queue validator consolidation requests from EL callers.
 
+Reference: https://eips.ethereum.org/EIPS/eip-7251
+
 The raw input names source and target BLS public keys. The queue also records
 the submitting EL address for subsequent CL authorization. The CL determines
 whether this requests an eligible consolidation or a same-key switch to
@@ -17,9 +19,9 @@ from ethereum.state import Address
 from ethereum_types.bytes import Bytes48
 from ethereum_types.numeric import U256
 
-from ....packed import PackedRecord
-from ....primitives import SYSTEM_ADDRESS, require, word
-from .queue import dequeue, enqueue, finish_block, get_fee
+from .....packed import PackedRecord
+from .....primitives import SYSTEM_ADDRESS, require, word
+from ..queue import dequeue, enqueue, finish_block, get_fee
 
 ADDRESS = Address(bytes.fromhex("0000bbddc7ce488642fb579f8b00f3a590007251"))
 MAX_REQUESTS_PER_BLOCK = 2

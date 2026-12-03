@@ -3,7 +3,7 @@
 Address: `0x4e59b44847b379578588920cA78FbF26c0B4956C`.
 
 This is ordinary deployment infrastructure, not a privileged system-call target
-or a native precompile. The definition in `forks/prague/deployment/factory.py` gives the
+or a native precompile. The definition in `forks/prague/deployment/factory/spec.py` gives the
 69-byte deployed factory's control flow in Python while delegating CREATE2 and
 arbitrary constructor execution to pinned Prague EELS. EIP-7997 source status
 and deployment evidence do not establish a new fork activation. This module
@@ -48,7 +48,7 @@ remain in force. The EELS interpreter owns the entire frame lifecycle.
 Runtime and fixture are copied from EIP-7997 at EIPs revision
 `66cf1f2ba4455873a82a59798baa28684d957528`, `EIPS/eip-7997.md`, CC0-1.0.
 `tests/fixtures/factory-sources.json` records exact source and runtime SHA-256;
-`bytecode/factory.hex` is the single runtime source, loaded by the module.
+`forks/prague/deployment/factory/runtime.hex` is the single runtime source, loaded by the module.
 The factory runtime is also the one identified in the owner's finalized-block
 inventory; this module does not itself query chain state or establish activation.
 

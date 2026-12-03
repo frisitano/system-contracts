@@ -1,5 +1,7 @@
 """EIP-7997 deployment factory, separate from privileged system requests.
 
+Reference: https://eips.ethereum.org/EIPS/eip-7997
+
 A caller supplies a 32-byte salt followed by constructor initcode. CREATE2
 creates an account at an address derived from factory/salt/initcode hash and
 runs that constructor with the attached ETH. The returned runtime belongs to
@@ -22,7 +24,7 @@ from ethereum.forks.prague.vm.instructions.system import create2
 from ethereum.state import Address
 from ethereum_types.numeric import U256, Uint
 
-from ....bytecode import CODE
+from .....bytecode import CODE
 
 ADDRESS = Address(bytes.fromhex("4e59b44847b379578588920ca78fbf26c0b4956c"))
 RUNTIME = CODE["factory"]

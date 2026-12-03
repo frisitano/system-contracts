@@ -1,5 +1,7 @@
 """EIP-2935: retain execution-layer block hashes in authenticated storage.
 
+Reference: https://eips.ethereum.org/EIPS/eip-2935
+
 The privileged writer stores the parent execution hash at the previous block
 number's ring position. Public reads accept only the preceding 8,191 blocks,
 excluding the executing block and future blocks. This is an EL hash service,
@@ -14,7 +16,7 @@ from ethereum.state import Address
 from ethereum_types.bytes import Bytes32
 from ethereum_types.numeric import U256
 
-from ....primitives import (
+from .....primitives import (
     SYSTEM_ADDRESS,
     calldata_word,
     read_storage,

@@ -1,5 +1,10 @@
 """Define the deployed validator deposit contract's EL admission semantics.
 
+Related log-transport EIP (not the original contract introduction):
+https://eips.ethereum.org/EIPS/eip-6110
+Canonical source: ethereum/solidity-deposit-contract@
+5bf2741b50c58b844225f89018041c5d54726f8e, deposit_contract.sol
+
 The contract accepts ETH with DepositData, emits a DepositEvent and updates an
 append-only Merkle accumulator. It checks field sizes, amount and the supplied
 DepositData root, but does NOT verify the BLS signature or CL eligibility. The
@@ -25,7 +30,7 @@ from ethereum.state import Address
 from ethereum_types.bytes import Bytes4, Bytes8, Bytes32, Bytes48, Bytes96
 from ethereum_types.numeric import U64, U256
 
-from ....primitives import (
+from .....primitives import (
     read_storage,
     require,
     require_writable,

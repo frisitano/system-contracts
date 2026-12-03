@@ -9,19 +9,21 @@ from ethereum.state import Address
 from ethereum_types.bytes import Bytes32, Bytes48, Bytes96
 from ethereum_types.numeric import U64, U256
 
-from system_contracts.drafts.validators.pq_validator_exit import PQExitRequest
-from system_contracts.forks.amsterdam.builders.deposits import (
+from system_contracts.drafts.validators.pq_validator_exit.spec import (
+    PQExitRequest,
+)
+from system_contracts.forks.amsterdam.builders.deposits.spec import (
     BuilderDepositRequest,
 )
-from system_contracts.forks.amsterdam.builders.exits import (
+from system_contracts.forks.amsterdam.builders.exits.spec import (
     BuilderExitRecord,
     BuilderExitRequest,
 )
-from system_contracts.forks.prague.validators.consolidations import (
+from system_contracts.forks.prague.validators.consolidations.spec import (
     ConsolidationRecord,
     ConsolidationRequest,
 )
-from system_contracts.forks.prague.validators.withdrawals import (
+from system_contracts.forks.prague.validators.withdrawals.spec import (
     WithdrawalRecord,
     WithdrawalRequest,
 )
