@@ -1,7 +1,7 @@
 {
   "version": "0.1.0",
   "transport": "raw EVM call",
-  "dispatch": "caller then calldata length; no Solidity selectors",
+  "dispatch": "contract-specific raw calldata or Solidity ABI; system caller first where specified",
   "system_caller": "0xfffffffffffffffffffffffffffffffffffffffe",
   "resource_model": "semantic only; no gas equivalence claim",
   "contracts": [
@@ -117,6 +117,81 @@
           "output": "caller20 ++ source48 ++ target48"
         }
       ]
+    },
+    {
+      "name": "deposit",
+      "eip": 6110,
+      "address": "0x00000000219ab540356cbb839cbe05303d7705fa",
+      "forks": [
+        "cancun",
+        "prague"
+      ],
+      "dispatch": "Solidity ABI selector",
+      "operations": [
+        {
+          "name": "deposit",
+          "selector": "0x22895118",
+          "input": "ABI bytes pubkey, withdrawal_credentials, signature; bytes32 deposit_data_root",
+          "value": "at least 1 ETH, whole gwei, uint64 gwei"
+        },
+        {
+          "name": "get_deposit_root",
+          "selector": "0xc5f2892f",
+          "output_bytes": 32
+        },
+        {
+          "name": "get_deposit_count",
+          "selector": "0x621fd130",
+          "output": "ABI dynamic bytes8, little-endian"
+        },
+        {
+          "name": "supportsInterface",
+          "selector": "0x01ffc9a7",
+          "input": "bytes4",
+          "output": "ABI bool"
+        }
+      ]
+    },
+    {
+      "name": "builder_deposits",
+      "eip": 8282,
+      "address": "0x0000bff46984e3725691fa540a8c7589300d8282",
+      "forks": [],
+      "status": "deployed at inventory snapshot; future system-hook activation not selected",
+      "reference_module": "forks/amsterdam/builder_deposits.py",
+      "operations": [
+        {
+          "name": "execute",
+          "input_bytes": 184,
+          "dispatch": "public empty fee query / raw request / privileged system drain"
+        }
+      ]
+    },
+    {
+      "name": "builder_exits",
+      "eip": 8282,
+      "address": "0x000064d678505ad48f8ccb093bc65613800e8282",
+      "forks": [],
+      "status": "deployed at inventory snapshot; future system-hook activation not selected",
+      "reference_module": "forks/amsterdam/builder_exits.py",
+      "operations": [
+        {
+          "name": "execute",
+          "input_bytes": 48,
+          "dispatch": "public empty fee query / raw request / privileged system drain"
+        }
+      ]
+    }
+  ],
+  "infrastructure": [
+    {
+      "name": "factory",
+      "eip": 7997,
+      "address": "0x4e59b44847b379578588920ca78fbf26c0b4956c",
+      "executor": "forks/prague/factory.py:execute(Evm)",
+      "input": "salt32 ++ initcode",
+      "output_bytes": 20,
+      "status": "deployed infrastructure, not a privileged system hook"
     }
   ]
 }

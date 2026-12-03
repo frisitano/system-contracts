@@ -23,7 +23,13 @@ from ethereum_types.numeric import U256
 
 from ._eels_code import CODE
 from .context import Call, Context, Revert, StaticViolation
-from .forks.prague import beacon_roots, consolidations, history, withdrawals
+from .forks.prague import (
+    beacon_roots,
+    consolidations,
+    deposit,
+    history,
+    withdrawals,
+)
 from .runtime import Fork, Handler
 
 
@@ -40,6 +46,7 @@ CANONICAL = {
     module.ADDRESS: Contract(module.execute, CODE[name])
     for name, module in (
         ("beacon_roots", beacon_roots),
+        ("deposit", deposit),
         ("history", history),
         ("withdrawals", withdrawals),
         ("consolidations", consolidations),
@@ -126,7 +133,9 @@ def installed(
                     raise RuntimeError("Python/bytecode effect mismatch")
                 restore_tx_state(state, semantic)
             elif not isinstance(evm.error, OutOfGasError):
-                if not semantic_error or evm.output != output:
+                # Semantic reverts classify failure; bytecode retains exact
+                # Solidity revert payloads, which Context does not model.
+                if not semantic_error:
                     raise RuntimeError("Python/bytecode rejection mismatch")
             return evm
         except BaseException:

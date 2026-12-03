@@ -17,6 +17,7 @@ from system_contracts import CONTRACTS, Fork
 from system_contracts.forks.prague import (
     beacon_roots,
     consolidations,
+    deposit,
     history,
     withdrawals,
 )
@@ -29,6 +30,7 @@ CODE = {
     )
     for name, module in [
         ("beacon_roots", beacon_roots),
+        ("deposit", deposit),
         ("history", history),
         ("withdrawals", withdrawals),
         ("consolidations", consolidations),
