@@ -1,6 +1,6 @@
 """Specify draft EIP-8483 validator PQ preregistration using EELS frames.
 
-EIP: https://eips.ethereum.org/EIPS/eip-8483
+EIP: https://github.com/ethereum/EIPs/pull/12609
 Implementation: https://github.com/ethereum/sys-asm/pull/60
 Pin: ethereum/sys-asm@032311a17d2478576c7711006380c3876cba534d.
 Integration: https://github.com/ethereum/execution-specs/pull/4084

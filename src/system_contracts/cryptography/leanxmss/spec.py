@@ -2,7 +2,7 @@
 
 Source: https://github.com/ethereum/leanxmss-evm-verifier
 Pin: cf5af0a662371f748bee3e9d3111ff7c406b4219, LeanXmssReference.sol.
-Dependency of draft EIP-8483: https://eips.ethereum.org/EIPS/eip-8483
+Dependency of draft EIP-8483: https://github.com/ethereum/EIPs/pull/12609
 
 The pure verifier follows the two-layer reference for any uint32 leaf index.
 The Evm entrypoint and bundled sys-asm test runtime deliberately accept only
