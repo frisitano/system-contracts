@@ -30,5 +30,5 @@ interface IValidatorDeposit {
     /// @dev ABI dynamic bytes containing an eight-byte little-endian count.
     function get_deposit_count() external view returns (bytes memory);
 
-    function supportsInterface(bytes4 interfaceId) external view returns (bool);
+    function supportsInterface(bytes4 interfaceId) external pure returns (bool);
 }
