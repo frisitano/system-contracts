@@ -1,0 +1,8 @@
+{
+  "repository": "https://github.com/ethereum/EIPs",
+  "revision": "66cf1f2ba4455873a82a59798baa28684d957528",
+  "path": "EIPS/eip-7997.md",
+  "source_sha256": "c454afea7bd639f410a369bf196f404f39c3f79a8d57db20c8c09829d63a99fb",
+  "runtime_sha256": "e0af82ad2e5188285db8ba0b2ae054d13f0fd4fe325c48c7f2dace48454404b9",
+  "license": "CC0-1.0"
+}
