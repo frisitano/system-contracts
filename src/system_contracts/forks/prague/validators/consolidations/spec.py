@@ -16,11 +16,11 @@ from dataclasses import dataclass
 
 from ethereum.forks.prague.vm import Evm
 from ethereum.state import Address
-from ethereum_types.bytes import Bytes48
 from ethereum_types.numeric import U256
 
 from .....packed import PackedRecord
 from .....primitives import SYSTEM_ADDRESS, require, word
+from .....types import BlsPubkey
 from .....utils.queue import dequeue, enqueue
 from ..fees import finish_block, get_fee
 
@@ -33,8 +33,8 @@ TARGET_REQUESTS_PER_BLOCK = 1
 class ValidatorConsolidationRequestInput(PackedRecord):
     """Validated wire fields; byte widths do not establish CL eligibility."""
 
-    source_public_key: Bytes48
-    target_public_key: Bytes48
+    source_public_key: BlsPubkey
+    target_public_key: BlsPubkey
 
 
 @dataclass(frozen=True)
@@ -42,8 +42,8 @@ class ValidatorConsolidationRequest(PackedRecord):
     """Consensus-facing keys prefixed with the submitting EL address."""
 
     source_address: Address
-    source_public_key: Bytes48
-    target_public_key: Bytes48
+    source_public_key: BlsPubkey
+    target_public_key: BlsPubkey
 
 
 def execute(evm: Evm) -> None:

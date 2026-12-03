@@ -30,7 +30,10 @@ Its callers explicitly select `byteorder="big"` when decoding calldata and
 `byteorder="little"` when encoding system output. Shared fields do not imply
 identical input/output bytes. Other input/output pairs have different fields.
 
-All primitives reuse pinned EELS Address, fixed-byte and numeric types. Shared
+All primitives reuse pinned EELS Address, fixed-byte and numeric types.
+Shared aliases BlsPubkey = Bytes48 and XmssPubkey = Bytes32 live in
+system_contracts/types.py. These names improve field meaning but are not
+distinct runtime classes or cryptographic key validation. Shared
 XmssSignature/XmssVerifier stay in drafts/leanxmss/types.py. PackedRecord and
 ByteOrder stay shared. Beacon/history/factory use primitive types directly.
 No new wrappers, redundant primitive types or speculative version families are

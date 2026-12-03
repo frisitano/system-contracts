@@ -28,7 +28,7 @@ from ethereum.forks.prague.blocks import Log
 from ethereum.forks.prague.vm import Evm
 from ethereum.forks.prague.vm.exceptions import Revert
 from ethereum.state import Address
-from ethereum_types.bytes import Bytes4, Bytes8, Bytes32, Bytes48, Bytes96
+from ethereum_types.bytes import Bytes4, Bytes8, Bytes32, Bytes96
 from ethereum_types.numeric import U64, U256
 
 from .....packed import PackedRecord
@@ -39,6 +39,7 @@ from .....primitives import (
     word,
     write_storage,
 )
+from .....types import BlsPubkey
 
 ADDRESS = Address(bytes.fromhex("00000000219ab540356cbb839cbe05303d7705fa"))
 # Storage: frontier branches[0..31], deposit_count[32], zero_hashes[33..64].
@@ -59,7 +60,7 @@ EVENT_TOPIC = keccak256(b"DepositEvent(bytes,bytes,bytes,bytes,bytes)")
 class ValidatorDepositRequestInput(NamedTuple):
     """Length-checked ABI fields; signature validity is separate."""
 
-    public_key: Bytes48
+    public_key: BlsPubkey
     withdrawal_credentials: Bytes32
     signature: Bytes96
     deposit_data_root: Bytes32
@@ -69,7 +70,7 @@ class ValidatorDepositRequestInput(NamedTuple):
 class ValidatorDepositRequest(PackedRecord):
     """Deposit event fields, packed with little-endian amount and index."""
 
-    public_key: Bytes48
+    public_key: BlsPubkey
     withdrawal_credentials: Bytes32
     amount_gwei: U64
     signature: Bytes96
@@ -139,7 +140,7 @@ def deposit(evm: Evm) -> bytes:
     """Validate DepositData, emit its event and update the Merkle frontier."""
     data: bytes = evm.message.data[4:]
     request: ValidatorDepositRequestInput = decode_deposit(data)
-    pubkey: Bytes48 = request.public_key
+    pubkey: BlsPubkey = request.public_key
     credentials: Bytes32 = request.withdrawal_credentials
     signature: Bytes96 = request.signature
     supplied_root: Bytes32 = request.deposit_data_root
@@ -256,7 +257,7 @@ def decode_deposit(data: bytes) -> ValidatorDepositRequestInput:
     require(len(credentials) == 32, "invalid withdrawal credentials length")
     require(len(signature) == 96, "invalid signature length")
     return ValidatorDepositRequestInput(
-        Bytes48(public_key),
+        BlsPubkey(public_key),
         Bytes32(credentials),
         Bytes96(signature),
         Bytes32(root),

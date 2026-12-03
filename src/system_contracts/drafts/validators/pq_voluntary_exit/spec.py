@@ -20,6 +20,7 @@ from ethereum_types.numeric import U64, U256
 
 from ....packed import PackedRecord
 from ....primitives import SYSTEM_ADDRESS, require, word
+from ....types import XmssPubkey
 from ....utils.fees import finish_block, get_fee
 from ....utils.queue import dequeue, enqueue
 from ...leanxmss.spec import verify as verify_xmss_default
@@ -41,7 +42,7 @@ class XMSSExitRequestInput(PackedRecord):
 
     epoch: U64
     validator_index: U64
-    public_key: Bytes32
+    public_key: XmssPubkey
     signature: XmssSignature
 
 
@@ -52,7 +53,7 @@ class XMSSExitRequest(PackedRecord):
     source_address: Address
     epoch: U64
     validator_index: U64
-    public_key: Bytes32
+    public_key: XmssPubkey
 
 
 def execute(evm: Evm, verify_xmss: XmssVerifier = verify_xmss_default) -> None:
@@ -128,7 +129,7 @@ def check_signature(
     )
 
     # Bind the proof to the request identity and this execution chain.
-    public_key: Bytes32 = decoded.public_key
+    public_key: XmssPubkey = decoded.public_key
     payload: bytes = (
         decoded.epoch.to_le_bytes8()
         + decoded.validator_index.to_le_bytes8()

@@ -20,11 +20,11 @@ from dataclasses import dataclass
 
 from ethereum.forks.prague.vm import Evm
 from ethereum.state import Address
-from ethereum_types.bytes import Bytes32, Bytes48
 from ethereum_types.numeric import U256
 
 from ....packed import PackedRecord
 from ....primitives import SYSTEM_ADDRESS, require, word
+from ....types import BlsPubkey, XmssPubkey
 from ....utils.queue import enqueue
 from ...leanxmss.spec import verify_leaf_zero as verify_xmss_default
 from ...leanxmss.types import SIGNATURE_LENGTH, XmssSignature, XmssVerifier
@@ -43,8 +43,8 @@ SOURCE_REVISION = "032311a17d2478576c7711006380c3876cba534d"
 class BuilderRegistrationRequestInput(PackedRecord):
     """Raw builder key, XMSS key and proof; CL authority remains separate."""
 
-    builder_pubkey: Bytes48
-    pq_data: Bytes32
+    builder_pubkey: BlsPubkey
+    pq_data: XmssPubkey
     signature: XmssSignature
 
 
@@ -53,8 +53,8 @@ class BuilderRegistrationRequest(PackedRecord):
     """CL-facing caller/key binding; proof omitted, authority checked by CL."""
 
     source_address: Address
-    builder_pubkey: Bytes48
-    pq_data: Bytes32
+    builder_pubkey: BlsPubkey
+    pq_data: XmssPubkey
 
 
 def execute(evm: Evm, verify_xmss: XmssVerifier = verify_xmss_default) -> None:
@@ -113,7 +113,7 @@ def check_signature(
     check_proof(
         chain_id,
         decoded.builder_pubkey,
-        Bytes32(decoded.pq_data[:32]),
+        XmssPubkey(decoded.pq_data[:32]),
         decoded.signature,
         verify_xmss,
     )

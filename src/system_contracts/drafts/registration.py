@@ -6,10 +6,11 @@ limits stay local; both roles sign the same domain/chain/BLS/XMSS binding.
 
 from ethereum.crypto.hash import keccak256
 from ethereum.forks.prague.vm import Evm
-from ethereum_types.bytes import Bytes4, Bytes32, Bytes48
+from ethereum_types.bytes import Bytes4, Bytes32
 from ethereum_types.numeric import U256
 
 from ..primitives import read_storage, require, word
+from ..types import BlsPubkey, XmssPubkey
 from ..utils.fees import (
     EXCESS_SLOT,
     INHIBITOR,
@@ -27,7 +28,7 @@ PRE_FORK_FEE = U256(500_000_000_000_000)
 
 
 def registration_message(
-    chain_id: U256, bls_pubkey: Bytes48, xmss_public_key: Bytes32
+    chain_id: U256, bls_pubkey: BlsPubkey, xmss_public_key: XmssPubkey
 ) -> Bytes32:
     """Bind domain, chain and both keys; neither caller nor role is signed."""
     return Bytes32(
@@ -37,8 +38,8 @@ def registration_message(
 
 def check_proof(
     chain_id: U256,
-    bls_pubkey: Bytes48,
-    public_key: Bytes32,
+    bls_pubkey: BlsPubkey,
+    public_key: XmssPubkey,
     signature: XmssSignature,
     verify_xmss: XmssVerifier,
 ) -> None:

@@ -20,11 +20,12 @@ from dataclasses import dataclass
 
 from ethereum.forks.prague.vm import Evm
 from ethereum.state import Address
-from ethereum_types.bytes import Bytes32, Bytes48, Bytes64
+from ethereum_types.bytes import Bytes64
 from ethereum_types.numeric import U256
 
 from ....packed import PackedRecord
 from ....primitives import SYSTEM_ADDRESS, require, word
+from ....types import BlsPubkey, XmssPubkey
 from ....utils.queue import enqueue
 from ...leanxmss.spec import verify_leaf_zero as verify_xmss_default
 from ...leanxmss.types import SIGNATURE_LENGTH, XmssSignature, XmssVerifier
@@ -43,7 +44,7 @@ SOURCE_REVISION = "032311a17d2478576c7711006380c3876cba534d"
 class ValidatorRegistrationRequestInput(PackedRecord):
     """Raw fields; the final 32 PQ bytes have no assigned meaning here."""
 
-    validator_pubkey: Bytes48
+    validator_pubkey: BlsPubkey
     pq_data: Bytes64
     signature: XmssSignature
 
@@ -53,7 +54,7 @@ class ValidatorRegistrationRequest(PackedRecord):
     """CL-facing caller/key binding; proof omitted, authority checked by CL."""
 
     source_address: Address
-    validator_pubkey: Bytes48
+    validator_pubkey: BlsPubkey
     pq_data: Bytes64
 
 
@@ -115,7 +116,7 @@ def check_signature(
     check_proof(
         chain_id,
         decoded.validator_pubkey,
-        Bytes32(decoded.pq_data[:32]),
+        XmssPubkey(decoded.pq_data[:32]),
         decoded.signature,
         verify_xmss,
     )
