@@ -1,9 +1,19 @@
+SYSTEM-CONTRACTS LICENSE
+
+Copyright (c) 2026 system-contracts contributors
+
+Original material authored for this project is licensed under either:
+
+- the MIT License, in LICENSE-MIT; or
+- the Apache License, Version 2.0, in LICENSE-APACHE;
+
+at your option. SPDX expression: MIT OR Apache-2.0.
+
 UPSTREAM LICENSE NOTICES
 
-The MIT notice below applies to portions derived from ethereum/sys-asm and
+Upstream-derived portions retain their applicable original terms. The MIT
+notice below applies to portions derived from ethereum/sys-asm and
 ethereum/leanxmss-evm-verifier. Exact sources are recorded in tests/fixtures.
-Original material in this repository has not been assigned a distribution
-license. This notice does not relicense that material.
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated

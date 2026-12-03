@@ -7,6 +7,8 @@ name = "system-contracts"
 version = "0.1.0"
 description = "Executable Python reference specifications for Ethereum system contracts"
 readme = "README.md"
+license = "MIT OR Apache-2.0"
+license-files = ["LICENSE", "LICENSE-MIT", "LICENSE-APACHE"]
 requires-python = ">=3.12,<3.14"
 dependencies = [
     "eth-abi==6.0.0",

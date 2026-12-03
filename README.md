@@ -49,5 +49,10 @@ and uses the bytecode's gas and error results. Semantic-only mode skips that
 comparison and does not provide complete gas accounting. Consensus-layer
 processing and production client integration are outside this repository.
 
-Pinned bytecode and source hashes are in `tests/fixtures`. Applicable upstream
-licence notices are retained in [LICENSE](LICENSE).
+Pinned bytecode and source hashes are in `tests/fixtures`.
+
+## License
+
+Original project code is licensed under [MIT](LICENSE-MIT) or
+[Apache 2.0](LICENSE-APACHE), at your option. Upstream-derived portions retain
+their applicable terms; notices are in [LICENSE](LICENSE).
