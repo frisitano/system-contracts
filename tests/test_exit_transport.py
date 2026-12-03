@@ -6,10 +6,7 @@ from pathlib import Path
 import pytest
 from ethereum.forks.prague.state_tracker import copy_tx_state
 from ethereum.forks.prague.vm.exceptions import Revert
-from ethereum_types.bytes import Bytes32
-from ethereum_types.numeric import U64
 
-from system_contracts.drafts.leanxmss.types import XmssSignature
 from system_contracts.drafts.validators import pq_voluntary_exit as pq
 from system_contracts.utils import queue
 from system_contracts.utils.helpers import SYSTEM_ADDRESS
@@ -25,7 +22,7 @@ def unhex(value):
 def split_records(data):
     records = []
     while data:
-        length = 68
+        length = 32
         assert len(data) >= length
         records.append(data[:length])
         data = data[length:]
@@ -54,20 +51,18 @@ def test_removed_bls_requests_revert_without_verification_or_writes(body):
 
 
 @pytest.mark.parametrize("index", [0, 1])
-def test_real_xmss_v1_epoch_bound_message_is_forwarded(index):
+def test_real_xmss_v1_key_bound_message_is_forwarded(index):
     state = setup()
     data = request(index)
-    assert len(data) == 2452
+    assert len(data) == 2436
     assert (
         run(state, data, value=1, verify_xmss=pq.verify_xmss_default).error
         is None
     )
-    assert run(state, caller=SYSTEM_ADDRESS).return_data == (
-        bytes(USER) + data[:48]
-    )
+    assert run(state, caller=SYSTEM_ADDRESS).return_data == (data[:32])
 
 
-def test_real_xmss_rejects_changed_epoch_and_legacy_no_epoch_signature():
+def test_real_xmss_rejects_changed_key_and_former_epoch_input():
     state = setup()
     data = bytearray(request())
     data[0] ^= 1
@@ -80,24 +75,17 @@ def test_real_xmss_rejects_changed_epoch_and_legacy_no_epoch_signature():
     )
     assert state == before
     old = json.loads(
-        (Path(__file__).parent / "fixtures/pq_exit_vectors.json").read_text()
+        (
+            Path(__file__).parent / "fixtures/pq_exit_epoch_vectors.json"
+        ).read_text()
     )["exits"][0]
-    # Correct width must not admit a legacy signature without an epoch.
-    body = pq.XMSSExitRequestInput(
-        U64(0),
-        U64(old["validatorIndex"]),
-        Bytes32(unhex(old["xmssPubkey"])),
-        XmssSignature(unhex(old["signature"])),
-    ).encode(byteorder="little")
-    assert isinstance(
-        run(
-            state,
-            body,
-            value=1,
-            verify_xmss=pq.verify_xmss_default,
-        ).error,
-        Revert,
+    body = (
+        old["epoch"].to_bytes(8, "little")
+        + old["validatorIndex"].to_bytes(8, "little")
+        + unhex(old["xmssPubkey"])
+        + unhex(old["signature"])
     )
+    assert isinstance(run(state, body, value=1).error, Revert)
 
 
 @pytest.mark.parametrize(
@@ -110,8 +98,8 @@ def test_real_xmss_rejects_changed_epoch_and_legacy_no_epoch_signature():
         b"\0" + bytes(111),
         b"\0" + bytes(112),
         b"\0" + bytes(113),
-        bytes(2451),
-        bytes(2453),
+        bytes(2435),
+        bytes(2437),
     ],
 )
 def test_wrong_exact_length_reverts_atomically(data):
@@ -121,15 +109,15 @@ def test_wrong_exact_length_reverts_atomically(data):
     assert state == before
 
 
-def test_xmss_fifo_preserves_source_through_bounded_drains():
+def test_xmss_fifo_forwards_only_keys_through_bounded_drains():
     state = setup()
     expected = []
     for index in range(16):
         data = request(index % 2)
         caller = USER if index % 2 == 0 else OTHER
         assert run(state, data, caller=caller, value=100).error is None
-        payload = data[:48]
-        expected.append(bytes(caller) + payload)
+        payload = data[:32]
+        expected.append(payload)
     assert run(state, request(1), value=100, block=2).error is None
     first = run(state, caller=SYSTEM_ADDRESS, block=2).return_data
     assert split_records(first) == expected
@@ -139,7 +127,7 @@ def test_xmss_fifo_preserves_source_through_bounded_drains():
     )
     assert split_records(
         run(state, caller=SYSTEM_ADDRESS, block=2).return_data
-    ) == [bytes(USER) + request(1)[:48]]
+    ) == [request(1)[:32]]
     assert load(state, queue.HEAD_SLOT) == load(state, queue.TAIL_SLOT) == 0
 
 
@@ -180,8 +168,42 @@ def test_signature_is_bound_to_v1_domain():
     data = request()
     decoded = pq.XMSSExitRequestInput.decode(data, byteorder="little")
     previous_domain_message = keccak256(
-        keccak256(b"leanXMSS voluntary exit v2") + word(CHAIN_ID) + data[:48]
+        keccak256(b"leanXMSS voluntary exit v2") + word(CHAIN_ID) + data[:32]
     )
     assert not pq.verify_xmss_default(
         decoded.public_key, previous_domain_message, decoded.signature
     )
+
+
+@pytest.mark.parametrize("index", [0, 1, 2])
+def test_real_signatures_at_reserved_leaf_boundaries(index):
+    state = setup()
+    assert (
+        run(
+            state, request(index), value=1, verify_xmss=pq.verify_xmss_default
+        ).error
+        is None
+    )
+    assert run(state, caller=SYSTEM_ADDRESS).return_data == request(index)[:32]
+
+
+def test_cryptographically_valid_nonreserved_leaf_is_rejected_before_crypto():
+    data = request(3)
+    decoded = pq.XMSSExitRequestInput.decode(data, byteorder="little")
+    from .test_pq_voluntary_exit import CHAIN_ID
+
+    assert pq.verify_xmss_default(
+        decoded.public_key,
+        pq.exit_message(CHAIN_ID, decoded.public_key),
+        decoded.signature,
+    )
+    state = setup()
+    before = copy_tx_state(state)
+
+    def unexpected(key, message, signature):
+        raise AssertionError("reserved-leaf check precedes verification")
+
+    assert isinstance(
+        run(state, data, value=1, verify_xmss=unexpected).error, Revert
+    )
+    assert state == before

@@ -1,21 +1,19 @@
 """Queue XMSS-authorized validator voluntary exits.
 
-A public request contains an earliest-valid epoch, validator index, XMSS
-public key and signature. The signature must use leaf one and bind the domain,
-chain ID, epoch, index and key. After signature and fee validation, the queue
-stores the caller, epoch, index and key, omitting the signature. A system call
-returns up to 16 records and updates the fee state. Empty public calldata
-queries the fee. Consensus processing checks the registered key, epoch and
-validator exit eligibility.
+A public request contains an XMSS public key and signature. The signature
+must use a reserved leaf and bind the domain, chain ID and key. After
+signature and fee validation, the queue stores only the key. A system call
+returns up to 16 keys and updates the fee state. Empty public calldata
+queries the fee. Consensus processing resolves the key to a validator and
+checks its activity, exit status, tenure and pending withdrawals.
 """
 
 from dataclasses import dataclass
 
 from ethereum.crypto.hash import keccak256
 from ethereum.forks.prague.vm import Evm
-from ethereum.state import Address
 from ethereum_types.bytes import Bytes4, Bytes32
-from ethereum_types.numeric import U64, U256
+from ethereum_types.numeric import U256
 
 from ...packed import PackedRecord
 from ...types import XmssPubkey
@@ -26,21 +24,19 @@ from ..leanxmss.spec import verify as verify_xmss_default
 from ..leanxmss.types import SIGNATURE_LENGTH, XmssSignature, XmssVerifier
 
 EXIT_DOMAIN = bytes(keccak256(b"leanXMSS voluntary exit v1"))
-EXIT_LEAF_INDEX = 1
-INPUT_LENGTH = 48
+XMSS_RESERVED_LEAVES = 2**15
+INPUT_LENGTH = 32
 REQUEST_LENGTH = INPUT_LENGTH + SIGNATURE_LENGTH
-# Four common queue headers; caller plus two words of epoch/index/key.
-SLOTS_PER_REQUEST = U256(3)
+# Four common queue headers; one public-key word per queued request.
+SLOTS_PER_REQUEST = U256(1)
 TARGET_REQUESTS_PER_BLOCK = 2
 MAX_REQUESTS_PER_BLOCK = 16
 
 
 @dataclass(frozen=True)
 class XMSSExitRequestInput(PackedRecord):
-    """XMSS v1 body with signed earliest epoch; CL checks authority."""
+    """Public key and proof; the CL checks validator eligibility."""
 
-    epoch: U64
-    validator_index: U64
     public_key: XmssPubkey
     signature: XmssSignature
 
@@ -49,9 +45,6 @@ class XMSSExitRequestInput(PackedRecord):
 class XMSSExitRequest(PackedRecord):
     """CL-facing verified XMSS identity, without its large signature."""
 
-    source_address: Address
-    epoch: U64
-    validator_index: U64
     public_key: XmssPubkey
 
 
@@ -83,31 +76,34 @@ def add_exit_request(
     require(evm.message.value >= fee, "fee")
 
     xmss_input = check_signature(evm.message.data, chain_id, verify_xmss)
-    record = XMSSExitRequest(
-        evm.message.caller,
-        xmss_input.epoch,
-        xmss_input.validator_index,
-        xmss_input.public_key,
-    )
+    record = XMSSExitRequest(xmss_input.public_key)
 
-    # Every queued record is an XMSS exit identity, without its signature.
-    payload: bytes = record.encode(byteorder="little")[20:]
-    enqueue(evm, payload, int(SLOTS_PER_REQUEST))
+    # The CL-facing request has no caller, signature, epoch or index.
+    enqueue(
+        evm,
+        record.encode(byteorder="little"),
+        int(SLOTS_PER_REQUEST),
+        caller=False,
+    )
     return b""
 
 
 def process_system_call(evm: Evm) -> bytes:
     """Drain fixed XMSS records and update the common per-block fee state."""
     records: list[bytes] = dequeue(
-        evm, int(SLOTS_PER_REQUEST), MAX_REQUESTS_PER_BLOCK, INPUT_LENGTH
+        evm,
+        int(SLOTS_PER_REQUEST),
+        MAX_REQUESTS_PER_BLOCK,
+        INPUT_LENGTH,
+        caller=False,
     )
     finish_block(evm, TARGET_REQUESTS_PER_BLOCK)
     return b"".join(records)
 
 
 def exit_message(chain_id: U256, validator_input: bytes) -> Bytes32:
-    """Hash v1 domain, chain word, LE earliest epoch/index and XMSS key."""
-    require(len(validator_input) == INPUT_LENGTH, "input must be 48 bytes")
+    """Hash local v1 domain, chain word and XMSS public key."""
+    require(len(validator_input) == INPUT_LENGTH, "input must be 32 bytes")
     return Bytes32(keccak256(EXIT_DOMAIN + word(chain_id) + validator_input))
 
 
@@ -123,17 +119,12 @@ def check_signature(
     signature: bytes = decoded.signature
     leaf_index: U256 = U256.from_le_bytes(Bytes4(signature[:4]))
     require(
-        leaf_index == U256(EXIT_LEAF_INDEX),
-        "exit signature must use leaf 1",
+        leaf_index < U256(XMSS_RESERVED_LEAVES),
+        "exit signature must use a reserved leaf",
     )
 
     # Bind the proof to the request identity and this execution chain.
     public_key: XmssPubkey = decoded.public_key
-    payload: bytes = (
-        decoded.epoch.to_le_bytes8()
-        + decoded.validator_index.to_le_bytes8()
-        + bytes(public_key)
-    )
-    message: Bytes32 = exit_message(chain_id, payload)
+    message: Bytes32 = exit_message(chain_id, bytes(public_key))
     require(verify_xmss(public_key, message, signature), "invalid XMSS exit")
     return decoded

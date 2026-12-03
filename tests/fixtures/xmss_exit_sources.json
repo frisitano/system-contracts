@@ -1,12 +1,20 @@
 {
-  "classification": "local XMSS-only exit transport with epoch-bearing v1; not an upstream interface",
+  "classification": "local EL exit draft aligned to CL key-only output and reserved-leaf policy",
   "xmss_basis": {
     "repository": "https://github.com/ethereum/leanxmss-evm-verifier",
     "revision": "593b5927a228ccc59fcdff11a4934e50e52e0afc",
-    "note": "PR14 no-epoch format retained only in legacy fixtures/history; local epoch-bearing v1 changes digest/wire/queue; registration-style FIFO; no scheme prefix"
+    "note": "PR14 historical basis only; current local interface differs"
   },
-  "limits": "no XMSS v1 transport bytecode differential, CL implementation, formal crypto proof/audit or gas equivalence",
-  "xmss_v1_fixture": {
+  "limits": "no matching runtime/EL upstream specification, Engine/CL implementation, cryptographic equivalence proof/audit or gas equivalence",
+  "consensus_basis": {
+    "repository": "https://github.com/ethereum/consensus-specs",
+    "revision": "66f143ec87da07452e3059b0954584014043125e",
+    "path": "specs/_features/pq/beacon-chain.md",
+    "scope": "XMSS_RESERVED_LEAVES=32768 and VoluntaryExitRequest(pubkey); CL eligibility checks",
+    "local_choices": "keccak256(v1-domain + chain-word + key), raw key32/proof2404 input, target2/drain16, shared fee/FIFO, one key word per queue record; not specified by CL",
+    "migration": "fresh state or separately specified migration; old epoch/index/caller record layout is incompatible"
+  },
+  "legacy_epoch_fixture": {
     "path": "pq_exit_epoch_vectors.json",
     "sha256": "5f311bab4674c33c463fba2934e2944cc6608620b331e834f9ba82eacb74e2d8",
     "generator_repository": "https://github.com/ethereum/leanxmss-evm-verifier",
@@ -17,6 +25,16 @@
     "local_changes": "fresh epoch-exit-v1-fresh-20261203 test-key seed namespace; epoch/index LE and chain-bound v1 message; two fresh keys sign leaf1 once each",
     "signer_repository": "https://github.com/leanEthereum/leanVM",
     "signer_revision": "f5f3672f2b72d3f89dbbaeff18a53a73c975d620",
-    "command": "cargo run --release --locked -- --chain-id 31337 --out ../epoch-v1-vectors.json"
+    "command": "cargo run --release --locked -- --chain-id 31337 --out ../epoch-v1-vectors.json",
+    "scope": "historical rejection regression only; these used signing leaves must not be reused"
+  },
+  "pubkey_fixture": {
+    "path": "pq_exit_pubkey_vectors.json",
+    "sha256": "1b9674cafe860249d5154befb973f13af2bb08e5ba564b15ba26d241d374acaa",
+    "generator_revision": "cf5af0a662371f748bee3e9d3111ff7c406b4219",
+    "local_source_sha256": "6f75969607242f2a7e888ec351b5e0941852ef2e563b79b773fe76c93ff16c57",
+    "signer_revision": "f5f3672f2b72d3f89dbbaeff18a53a73c975d620",
+    "local_changes": "fresh cl-exit-pubkey-v1-fresh-20261204 seed namespace; four disjoint test keys each sign once at leaves0,1,32767,32768; local chain-bound key-only v1 digest",
+    "command": "cargo run --release --locked -- --chain-id 31337 --out ../pubkey-vectors.json"
   }
 }

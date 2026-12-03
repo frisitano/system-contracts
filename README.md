@@ -62,6 +62,21 @@ These are encoding parameters, not a claim of 128-bit post-quantum security.
 See the pinned [Solidity reference](https://github.com/ethereum/leanxmss-evm-verifier/blob/cf5af0a662371f748bee3e9d3111ff7c406b4219/contracts/test/helpers/LeanXmssReference.sol)
 and [source manifest](tests/fixtures/leanxmss_sources.json).
 
+## Draft voluntary exits
+
+The exit draft follows the [PQ consensus request shape and reserved-leaf
+policy](https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#voluntaryexitrequest):
+2436-byte calldata (key32 + signature2404) produces a 32-byte key-only request.
+Any previously unused leaf below 32,768 may authorize an exit. A leaf already
+used for another message, including registration, must never be reused.
+
+The chain-bound v1 signing digest and queue pricing/limits are local EL draft
+choices; the linked CL document does not specify them. It also delegates the
+cryptographic primitive, so matching key/signature widths does not establish
+construction equivalence with this pinned verifier. This change requires fresh
+queue state or a separately specified migration from the earlier exit layout.
+No matching runtime or Engine/CL integration is supplied.
+
 ## License
 
 Original project code is licensed under [MIT](LICENSE-MIT) or

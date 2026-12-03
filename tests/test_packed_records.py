@@ -61,8 +61,8 @@ def test_builder_golden_endian_formats_and_return_type() -> None:
 
 
 def test_withdrawal_output_adds_caller_and_changes_only_amount_order() -> None:
-    key = Bytes48(b"k" * 48)
     caller = Address(b"a" * 20)
+    key = Bytes48(b"k" * 48)
     request = ValidatorWithdrawalRequestInput.decode(
         key + bytes.fromhex("0102030405060708"), byteorder="big"
     )
@@ -86,8 +86,8 @@ def test_withdrawal_output_adds_caller_and_changes_only_amount_order() -> None:
         (ValidatorWithdrawalRequest, 76),
         (ValidatorConsolidationRequestInput, 96),
         (ValidatorConsolidationRequest, 116),
-        (XMSSExitRequestInput, 2452),
-        (XMSSExitRequest, 68),
+        (XMSSExitRequestInput, 2436),
+        (XMSSExitRequest, 32),
     ],
 )
 def test_exact_lengths(record: type[PackedRecord], size: int) -> None:
@@ -141,18 +141,12 @@ def test_invalid_byte_order_is_a_programming_error() -> None:
 
 
 def test_exit_inputs_and_cl_records_have_distinct_fields() -> None:
-    caller = Address(b"a" * 20)
     key = Bytes32(b"k" * 32)
     proof = XmssSignature(bytes(2404))
-    xmss_input = XMSSExitRequestInput(U64(64), U64(42), key, proof)
-    xmss_output = XMSSExitRequest(
-        caller,
-        xmss_input.epoch,
-        xmss_input.validator_index,
-        xmss_input.public_key,
-    )
-    assert xmss_input.byte_length() == 2452
-    assert xmss_output.byte_length() == 68
+    xmss_input = XMSSExitRequestInput(key, proof)
+    xmss_output = XMSSExitRequest(xmss_input.public_key)
+    assert xmss_input.byte_length() == 2436
+    assert xmss_output.byte_length() == 32
     assert "signature" not in {field.name for field in fields(XMSSExitRequest)}
     assert "source_address" not in {
         field.name for field in fields(XMSSExitRequestInput)

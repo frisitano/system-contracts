@@ -33,7 +33,9 @@ from .conftest import CODE, OTHER, USER, new_state
 from .helpers import Call, message_for, word
 
 VECTORS = json.loads(
-    (Path(__file__).parent / "fixtures/pq_exit_epoch_vectors.json").read_text()
+    (
+        Path(__file__).parent / "fixtures/pq_exit_pubkey_vectors.json"
+    ).read_text()
 )
 # An arbitrary test address, not an allocation or deployment claim.
 ADDRESS = Address(b"\xba" * 20)
@@ -51,12 +53,7 @@ def decode_hex(value):
 
 def request(index=0):
     vector = VECTORS["exits"][index]
-    return (
-        vector["epoch"].to_bytes(8, "little")
-        + vector["validatorIndex"].to_bytes(8, "little")
-        + decode_hex(vector["xmssPubkey"])
-        + decode_hex(vector["signature"])
-    )
+    return decode_hex(vector["xmssPubkey"]) + decode_hex(vector["signature"])
 
 
 def fixture_verifier(key, message, signature):
@@ -104,10 +101,13 @@ def store(state, slot, value):
 @pytest.mark.parametrize("index", [0, 1])
 def test_message_matches_rust_generated_vector(index):
     assert pq.EXIT_DOMAIN == decode_hex(VECTORS["exitDomain"])
-    assert pq.exit_message(CHAIN_ID, request(index)[:48]) == decode_hex(
+    assert pq.exit_message(CHAIN_ID, request(index)[:32]) == decode_hex(
         VECTORS["exits"][index]["message"]
     )
-    assert int.from_bytes(request(index)[48:52], "little") == 1
+    assert (
+        int.from_bytes(request(index)[32:36], "little")
+        == VECTORS["exits"][index]["leafIndex"]
+    )
 
 
 def test_admission_layout_log_relay_and_replay():
@@ -115,25 +115,20 @@ def test_admission_layout_log_relay_and_replay():
     data = request()
     result = run(state, data, value=1)
     assert result.error is None
-    assert result.logs[0].data == bytes(USER) + data[:48]
-    assert len(result.logs[0].data) == 68
+    assert result.logs[0].data == data[:32]
+    assert len(result.logs[0].data) == 32
     assert load(state, 1) == 1 and load(state, 3) == 1
-    assert load(state, 4) == int.from_bytes(USER, "big")
-    assert word(load(state, 5)) == data[:32]
-    assert word(load(state, 6)) == data[32:48].ljust(32, b"\0")
+    assert word(load(state, 4)) == data[:32]
     # Relay/replay is allowed; CL key and eligibility checks are separate.
     assert run(state, data, caller=OTHER, value=1).error is None
     drained = run(state, caller=SYSTEM_ADDRESS)
-    assert (
-        drained.return_data
-        == bytes(USER) + data[:48] + bytes(OTHER) + data[:48]
-    )
-    assert len(drained.return_data) == 136
+    assert drained.return_data == data[:32] + data[:32]
+    assert len(drained.return_data) == 64
     assert load(state, 2) == 0 and load(state, 3) == 0
-    assert load(state, 5) != 0  # Draining preserves stale record slots.
+    assert load(state, 4) != 0  # Draining preserves stale record slots.
 
 
-@pytest.mark.parametrize("size", [0, 1, 2451, 2453])
+@pytest.mark.parametrize("size", [0, 1, 2435, 2437])
 def test_bad_request_lengths(size):
     state = setup()
     before = copy_tx_state(state)
@@ -144,15 +139,11 @@ def test_bad_request_lengths(size):
     assert state == before
 
 
-@pytest.mark.parametrize(
-    "field", ["leaf", "epoch", "index", "key", "signature"]
-)
+@pytest.mark.parametrize("field", ["leaf", "key", "signature"])
 def test_wrong_leaf_or_binding_reverts_atomically(field):
     state = setup()
     data = bytearray(request())
-    offset = {"leaf": 48, "epoch": 0, "index": 8, "key": 16, "signature": 108}[
-        field
-    ]
+    offset = {"leaf": 32, "key": 0, "signature": 108}[field]
     data[offset] ^= 1
     before = copy_tx_state(state)
     assert isinstance(run(state, bytes(data), value=2).error, Revert)
@@ -180,7 +171,7 @@ def test_inhibit_drain_reenable_and_fee_decay():
         fees.fake_exponential(fees.counted_excess(U256(0), U256(16), 2))
     )
     output = run(state, b"disable", caller=SYSTEM_ADDRESS)
-    assert len(output.return_data) == 16 * 68
+    assert len(output.return_data) == 16 * 32
     assert load(state, 0) == fees.INHIBITOR
     assert isinstance(run(state).error, Revert)
     assert run(state, caller=SYSTEM_ADDRESS).error is None
@@ -269,11 +260,11 @@ def test_fifo_drains_at_most_16_and_retains_remaining_request():
         assert run(state, first, value=100, block=1).error is None
     assert run(state, second, caller=OTHER, value=100, block=1).error is None
     drained = run(state, caller=SYSTEM_ADDRESS, block=2)
-    assert drained.return_data == (bytes(USER) + first[:48]) * 16
+    assert drained.return_data == (first[:32]) * 16
     assert load(state, queue.HEAD_SLOT) == 16
     assert load(state, queue.TAIL_SLOT) == 17
-    assert run(state, caller=SYSTEM_ADDRESS, block=2).return_data == (
-        bytes(OTHER) + second[:48]
+    assert (
+        run(state, caller=SYSTEM_ADDRESS, block=2).return_data == (second[:32])
     )
     assert load(state, queue.HEAD_SLOT) == load(state, queue.TAIL_SLOT) == 0
 
@@ -281,7 +272,7 @@ def test_fifo_drains_at_most_16_and_retains_remaining_request():
 def test_leaf_rejected_before_verifier_even_if_callback_accepts():
     state = setup()
     bad_leaf = bytearray(request())
-    bad_leaf[48:52] = (0).to_bytes(4, "little")
+    bad_leaf[32:36] = (pq.XMSS_RESERVED_LEAVES).to_bytes(4, "little")
 
     def unexpected_verification(key, message, signature):
         raise AssertionError("leaf admission check must precede verifier")
@@ -296,7 +287,7 @@ def test_leaf_rejected_before_verifier_even_if_callback_accepts():
     assert isinstance(result.error, Revert) and state == before
 
 
-def test_default_python_dependency_verifies_generated_leaf_one_exit():
+def test_default_python_dependency_verifies_generated_reserved_leaf_exit():
     state = setup()
     call = Call(ADDRESS, USER, request(), value=U256(1))
     message = message_for(state, call)
@@ -307,7 +298,7 @@ def test_default_python_dependency_verifies_generated_leaf_one_exit():
     ):
         result = interpreter.process_message_call(message)
     assert result.error is None
-    assert result.logs[0].data == bytes(USER) + request()[:48]
+    assert result.logs[0].data == request()[:32]
 
 
 def test_shared_enqueue_and_drain_are_used():
