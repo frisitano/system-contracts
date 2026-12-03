@@ -144,7 +144,7 @@ def test_real_xmss_rejects_changed_epoch_and_legacy_no_epoch_signature():
         (Path(__file__).parent / "fixtures/pq_exit_vectors.json").read_text()
     )["exits"][0]
     # Even a correctly sized v2 packet must not accept a v1 signature.
-    body = pq.PQExitRequest(
+    body = pq.XMSSExitRequest(
         U64(0),
         U64(old["validatorIndex"]),
         Bytes32(unhex(old["xmssPubkey"])),

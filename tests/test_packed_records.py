@@ -1,6 +1,6 @@
 """Golden packed wire formats and boundaries for schema-derived records."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from typing import assert_type, cast
 
 import pytest
@@ -10,8 +10,11 @@ from ethereum_types.bytes import Bytes32, Bytes48, Bytes96
 from ethereum_types.numeric import U64, U256
 
 from system_contracts.drafts.validators.pq_exit.spec import (
+    BLSExitRecord,
     BLSExitRequest,
-    PQExitRequest,
+    XMSSExitRecord,
+    XMSSExitRequest,
+    XmssSignature,
 )
 from system_contracts.forks.amsterdam.builders.deposits.spec import (
     BuilderDepositRequest,
@@ -81,8 +84,10 @@ def test_withdrawal_output_adds_caller_and_changes_only_amount_order() -> None:
         (WithdrawalRecord, 76),
         (ConsolidationRequest, 96),
         (ConsolidationRecord, 116),
-        (PQExitRequest, 2452),
+        (XMSSExitRequest, 2452),
         (BLSExitRequest, 112),
+        (XMSSExitRecord, 68),
+        (BLSExitRecord, 132),
     ],
 )
 def test_exact_lengths(record: type[PackedRecord], size: int) -> None:
@@ -133,3 +138,38 @@ def test_invalid_byte_order_is_a_programming_error() -> None:
         WordRecord.decode(bytes(32), byteorder=cast(ByteOrder, "middle"))
     with pytest.raises(ValueError):
         WordRecord(U256(0)).encode(byteorder=cast(ByteOrder, "middle"))
+
+
+def test_exit_inputs_and_cl_records_have_distinct_fields() -> None:
+    caller = Address(b"a" * 20)
+    key = Bytes32(b"k" * 32)
+    proof = XmssSignature(bytes(2404))
+    xmss_input = XMSSExitRequest(U64(64), U64(42), key, proof)
+    xmss_output = XMSSExitRecord(
+        caller,
+        xmss_input.epoch,
+        xmss_input.validator_index,
+        xmss_input.public_key,
+    )
+    assert xmss_input.byte_length() == 2452
+    assert xmss_output.byte_length() == 68
+    assert "signature" not in {field.name for field in fields(XMSSExitRecord)}
+    assert "source_address" not in {
+        field.name for field in fields(XMSSExitRequest)
+    }
+    assert_type(
+        XMSSExitRecord.decode(
+            xmss_output.encode(byteorder="little"), byteorder="little"
+        ),
+        XMSSExitRecord,
+    )
+
+    signature = Bytes96(b"s" * 96)
+    bls_input = BLSExitRequest(U64(64), U64(42), signature)
+    bls_output = BLSExitRecord(
+        caller, bls_input.epoch, bls_input.validator_index, bls_input.signature
+    )
+    assert bls_output.encode(byteorder="little") == caller + bls_input.encode(
+        byteorder="little"
+    )
+    assert "signature" in {field.name for field in fields(BLSExitRecord)}

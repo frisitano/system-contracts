@@ -31,6 +31,20 @@ compare either scheme's epoch with EL block number/time, and does not hold a
 request until its epoch. CL consumption must specify how early/ineligible or
 invalid requests are handled; that processing is not implemented here.
 
+## Separate input and output types
+
+`XMSSExitRequest` is the 2452-byte input body with the signature;
+`XMSSExitRecord` is the 68-byte output body with relayer metadata and no
+signature. `BLSExitRequest` is the original 112-byte signed message;
+`BLSExitRecord` is the 132-byte output body retaining that signature and adding
+relayer metadata. The one-byte scheme tag frames each body externally.
+Admission explicitly projects input fields into the corresponding output type;
+logs and system drains serialize those output records.
+
+These records are the proposed payload for a future CL/Engine API request
+channel. The EIP-7685 request-type envelope, Engine API integration and CL
+consumer remain unimplemented; these Python types do not register a new API.
+
 ## BLS: preserve the existing signed message
 
 After tag 0, the 112-byte body is the original fixed-size SSZ

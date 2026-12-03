@@ -258,14 +258,20 @@
           "scheme": "BLS",
           "input_bytes": 113,
           "record_bytes": 133,
-          "verification": "CL; original SignedVoluntaryExit SSZ preserved"
+          "verification": "CL; original SignedVoluntaryExit SSZ preserved",
+          "input_schema": "BLSExitRequest",
+          "output_schema": "BLSExitRecord",
+          "output_body_bytes": 132
         },
         {
           "tag": "0x01",
           "scheme": "XMSS v2",
           "input_bytes": 2453,
           "record_bytes": 69,
-          "verification": "EL leaf1 over signed epoch/index/key and chain; CL key/eligibility checks"
+          "verification": "EL leaf1 over signed epoch/index/key and chain; CL key/eligibility checks",
+          "input_schema": "XMSSExitRequest",
+          "output_schema": "XMSSExitRecord",
+          "output_body_bytes": 68
         }
       ],
       "epoch": "earliest valid CL epoch; uint64 little-endian for both schemes",
@@ -273,7 +279,8 @@
       "max_dequeued_per_call": 16,
       "queue_slots_per_record": 6,
       "source_basis_revision": "593b5927a228ccc59fcdff11a4934e50e52e0afc",
-      "runtime": null
+      "runtime": null,
+      "engine_api": "proposed record payload only; request envelope and CL integration not implemented"
     }
   ],
   "dependencies": [

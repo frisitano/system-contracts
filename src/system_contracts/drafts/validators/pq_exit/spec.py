@@ -19,6 +19,7 @@ from dataclasses import dataclass
 
 from ethereum.crypto.hash import keccak256
 from ethereum.forks.prague.vm import Evm
+from ethereum.state import Address
 from ethereum_types.bytes import Bytes4, Bytes32, Bytes96, FixedBytes
 from ethereum_types.numeric import U64, U256
 
@@ -66,7 +67,7 @@ class XmssSignature(FixedBytes):
 
 
 @dataclass(frozen=True)
-class PQExitRequest(PackedRecord):
+class XMSSExitRequest(PackedRecord):
     """XMSS v2 body with signed earliest epoch; CL checks authority."""
 
     epoch: U64
@@ -84,6 +85,26 @@ class BLSExitRequest(PackedRecord):
     signature: Bytes96
 
 
+@dataclass(frozen=True)
+class XMSSExitRecord(PackedRecord):
+    """CL-facing verified XMSS identity, without its large signature."""
+
+    source_address: Address
+    epoch: U64
+    validator_index: U64
+    public_key: Bytes32
+
+
+@dataclass(frozen=True)
+class BLSExitRecord(PackedRecord):
+    """CL-facing original signed BLS message plus unsigned relayer metadata."""
+
+    source_address: Address
+    epoch: U64
+    validator_index: U64
+    signature: Bytes96
+
+
 def exit_message(chain_id: U256, validator_input: bytes) -> Bytes32:
     """Hash v2 domain, chain word, LE earliest epoch/index and XMSS key."""
     require(len(validator_input) == INPUT_LENGTH, "input must be 48 bytes")
@@ -92,9 +113,11 @@ def exit_message(chain_id: U256, validator_input: bytes) -> Bytes32:
 
 def check_signature(
     request: bytes, chain_id: U256, verify_xmss: XmssVerifier
-) -> None:
-    """Require an exact-length leaf-1 XMSS exit signature before admission."""
-    decoded: PQExitRequest = PQExitRequest.decode(request, byteorder="little")
+) -> XMSSExitRequest:
+    """Verify an XMSS input before projecting its fields into an output."""
+    decoded: XMSSExitRequest = XMSSExitRequest.decode(
+        request, byteorder="little"
+    )
 
     # Proof length is established by the record before reading its leaf index.
     signature: bytes = decoded.signature
@@ -113,6 +136,7 @@ def check_signature(
     )
     message: Bytes32 = exit_message(chain_id, payload)
     require(verify_xmss(public_key, message, signature), "invalid XMSS exit")
+    return decoded
 
 
 def fee_state(evm: Evm) -> tuple[U256, U256]:
@@ -167,15 +191,30 @@ def add_exit_request(
     if scheme == U256(BLS_SCHEME):
         # Preserve the original SSZ epoch/index/signature. Registry-key lookup,
         # signature verification and Capella-domain rules all belong to CL.
-        BLSExitRequest.decode(request, byteorder="little")
-        payload: bytes = request
+        bls_input = BLSExitRequest.decode(request, byteorder="little")
+        record: BLSExitRecord | XMSSExitRecord = BLSExitRecord(
+            evm.message.caller,
+            bls_input.epoch,
+            bls_input.validator_index,
+            bls_input.signature,
+        )
     elif scheme == U256(XMSS_SCHEME):
         # Authenticate exit intent before persisting anything, as in PR14.
-        check_signature(request, chain_id, verify_xmss)
-        payload = request[:INPUT_LENGTH]
+        xmss_input = check_signature(request, chain_id, verify_xmss)
+        record = XMSSExitRecord(
+            evm.message.caller,
+            xmss_input.epoch,
+            xmss_input.validator_index,
+            xmss_input.public_key,
+        )
     else:
         require(False, "unknown exit scheme")
         return b""
+
+    # The typed output adds relayer metadata; storage keeps its caller word
+    # separate from the payload words, preserving the existing queue layout.
+    encoded_record: bytes = record.encode(byteorder="little")
+    payload: bytes = encoded_record[20:]
 
     # The shared FIFO retains BLS signatures but only verified XMSS identity.
     tail: U256 = read_storage(evm, TAIL_SLOT)
@@ -196,7 +235,7 @@ def add_exit_request(
             slot.wrapping_add(U256(index + 2)),
             U256.from_be_bytes(chunk.ljust(32, b"\0")),
         )
-    emit_log(evm, bytes((int(scheme),)) + bytes(evm.message.caller) + payload)
+    emit_log(evm, bytes((int(scheme),)) + encoded_record)
     write_storage(evm, TAIL_SLOT, tail.wrapping_add(U256(1)))
     return b""
 
@@ -223,10 +262,16 @@ def process_system_call(evm: Evm) -> bytes:
             word(read_storage(evm, slot.wrapping_add(U256(offset))))
             for offset in range(2, 6)
         )[:payload_length]
+        # Reconstruct the proposed CL record using the matching output schema.
+        # The transport tag remains outside both fixed-size record bodies.
+        body: bytes = word(read_storage(evm, slot))[-20:] + payload
+        record: BLSExitRecord | XMSSExitRecord
+        if scheme == U256(BLS_SCHEME):
+            record = BLSExitRecord.decode(body, byteorder="little")
+        else:
+            record = XMSSExitRecord.decode(body, byteorder="little")
         records.append(
-            bytes((int(scheme),))
-            + word(read_storage(evm, slot))[-20:]
-            + payload
+            bytes((int(scheme),)) + record.encode(byteorder="little")
         )
 
     # Retain old record slots, resetting indices only after a complete drain.
