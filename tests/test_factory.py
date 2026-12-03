@@ -16,7 +16,7 @@ from ethereum_types.bytes import Bytes32
 from ethereum_types.numeric import U64, U256, Uint
 
 from system_contracts.bytecode import load_runtime
-from system_contracts.forks.prague.deployment.factory import spec as factory
+from system_contracts.forks.prague.deployment import factory
 
 from .conftest import USER, new_state
 from .helpers import Call

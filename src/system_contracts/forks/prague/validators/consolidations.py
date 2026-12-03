@@ -18,11 +18,11 @@ from ethereum.forks.prague.vm import Evm
 from ethereum.state import Address
 from ethereum_types.numeric import U256
 
-from .....packed import PackedRecord
-from .....primitives import SYSTEM_ADDRESS, require, word
-from .....types import BlsPubkey
-from .....utils.queue import dequeue, enqueue
-from ..fees import finish_block, get_fee
+from ....packed import PackedRecord
+from ....primitives import SYSTEM_ADDRESS, require, word
+from ....types import BlsPubkey
+from ....utils.queue import dequeue, enqueue
+from .fees import finish_block, get_fee
 
 ADDRESS = Address(bytes.fromhex("0000bbddc7ce488642fb579f8b00f3a590007251"))
 MAX_REQUESTS_PER_BLOCK = 2

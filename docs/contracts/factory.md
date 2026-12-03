@@ -3,7 +3,7 @@
 Address: `0x4e59b44847b379578588920cA78FbF26c0B4956C`.
 
 This is ordinary deployment infrastructure, not a privileged system-call target
-or a native precompile. The definition in `forks/prague/deployment/factory/spec.py` gives the
+or a native precompile. The definition in `forks/prague/deployment/factory.py` gives the
 69-byte deployed factory's control flow in Python while delegating CREATE2 and
 arbitrary constructor execution to pinned Prague EELS. EIP-7997 source status
 and deployment evidence do not establish a new fork activation. This module

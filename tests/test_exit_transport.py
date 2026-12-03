@@ -10,7 +10,7 @@ from ethereum_types.bytes import Bytes32
 from ethereum_types.numeric import U64
 
 from system_contracts.drafts.leanxmss.types import XmssSignature
-from system_contracts.drafts.validators.pq_voluntary_exit import spec as pq
+from system_contracts.drafts.validators import pq_voluntary_exit as pq
 from system_contracts.primitives import SYSTEM_ADDRESS
 from system_contracts.utils import queue
 

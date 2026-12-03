@@ -8,14 +8,14 @@ only the deployed reference set; drafts without supplied bytecode stay absent.
 from importlib.metadata import distribution
 from pathlib import Path
 
-CONTRACT_PACKAGES = {
+CONTRACT_MODULES = {
     "beacon_roots": "system_contracts.forks.cancun.history.beacon_roots",
     "history": "system_contracts.forks.prague.history.block_hashes",
     "withdrawals": "system_contracts.forks.prague.validators.withdrawals",
     "consolidations": (
         "system_contracts.forks.prague.validators.consolidations"
     ),
-    "deposit": "system_contracts.forks.muir_glacier.validators.deposit",
+    "deposit": "system_contracts.forks.muir_glacier.validators.deposit.spec",
     "builder_deposits": "system_contracts.forks.amsterdam.builders.deposits",
     "builder_exits": "system_contracts.forks.amsterdam.builders.exits",
     "factory": "system_contracts.forks.prague.deployment.factory",
@@ -25,7 +25,7 @@ CONTRACT_PACKAGES = {
 RUNTIME_FILES = {
     name: f"{name}.hex"
     for name in (
-        *CONTRACT_PACKAGES,
+        *CONTRACT_MODULES,
         "pq_validator_registration",
         "pq_builder_registration",
         "leanxmss",
@@ -54,4 +54,4 @@ def load_runtime(name: str) -> bytes:
     raise FileNotFoundError(f"missing bytecode fixture: {filename}")
 
 
-CODE = {name: load_runtime(name) for name in CONTRACT_PACKAGES}
+CODE = {name: load_runtime(name) for name in CONTRACT_MODULES}

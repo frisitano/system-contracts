@@ -24,7 +24,7 @@ from ethereum.forks.prague.vm.instructions.system import create2
 from ethereum.state import Address
 from ethereum_types.numeric import U256, Uint
 
-from .....bytecode import CODE
+from ....bytecode import CODE
 
 ADDRESS = Address(bytes.fromhex("4e59b44847b379578588920ca78fbf26c0b4956c"))
 RUNTIME = CODE["factory"]

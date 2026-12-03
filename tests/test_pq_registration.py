@@ -27,9 +27,7 @@ import system_contracts.utils.queue as queue
 from system_contracts import CONTRACTS, Fork
 from system_contracts.bytecode import load_runtime
 from system_contracts.drafts import registration as registration_policy
-from system_contracts.drafts.validators.pq_registration import (
-    spec as pq,
-)
+from system_contracts.drafts.validators import pq_registration as pq
 from system_contracts.eels import Contract, installed
 from system_contracts.primitives import SYSTEM_ADDRESS
 

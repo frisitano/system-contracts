@@ -23,16 +23,14 @@ from system_contracts.eels import (
     Contract,
     installed,
 )
-from system_contracts.forks.amsterdam.builders.deposits import (
-    spec as builder_deposits,
+from system_contracts.forks.amsterdam.builders import (
+    deposits as builder_deposits,
 )
-from system_contracts.forks.amsterdam.builders.exits import (
-    spec as builder_exits,
-)
+from system_contracts.forks.amsterdam.builders import exits as builder_exits
 from system_contracts.forks.muir_glacier.validators.deposit import (
     spec as deposit,
 )
-from system_contracts.forks.prague.deployment.factory import spec as factory
+from system_contracts.forks.prague.deployment import factory
 from system_contracts.primitives import write_storage
 from system_contracts.runtime import BUILDER_REFERENCES
 

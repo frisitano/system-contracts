@@ -1,6 +1,6 @@
 # Specification structure
 
-`forks/<fork>/<domain>/<contract>/spec.py` contains contract operations and `execute(evm: Evm) -> None`
+`forks/<fork>/<domain>/<contract>.py` (or a package for related files) contains contract operations and `execute(evm: Evm) -> None`
 entrypoints. The frame, message, block/transaction environment, logs, errors and
 state are the actual pinned Prague EELS objects. There is no parallel Context,
 Call or Result abstraction. Imports identify the interpreter/type version used;
@@ -72,12 +72,12 @@ CL authorization, gas equivalence or protocol activation.
 
 ## Contract artifacts and bytecode fixtures
 
-Each contract package holds its Python spec. Pinned runtimes live under
+Single-file contracts use named Python modules; packages group related files. Pinned runtimes live under
 tests/fixtures/bytecode. The loader reads source fixtures in a checkout and
 identical distribution data files in an installed wheel.
 Small __init__ files avoid importing specs during resource lookup. Shared queue
 mechanics live in `utils/`; fork-specific fee policies remain local.
-EIP/source links appear at the top of spec.py. Drafts are labelled experimental;
+EIP/source links appear at the top of each contract module. Drafts are labelled experimental;
 only supplied upstream runtimes are included, with no fabricated exit runtime.
 
 Only validator deposit has a Solidity interface, reflecting its genuine named
@@ -85,7 +85,7 @@ ABI. Raw contracts have no selector-bearing interface; Python records and
 contract documentation specify their exact low-level calldata and returndata.
 ## Shared definitions
 
-Contract packages retain their `spec.py` and contract-specific request schemas.
+Contract modules retain their contract-specific request schemas.
 Reused XMSS widths, signature type and verifier callback live in
 `drafts/leanxmss/types.py`. Shared FIFO packing/cursors live in `utils/queue.py`,
 and shared word-based exponential arithmetic lives in `utils/fees.py`.

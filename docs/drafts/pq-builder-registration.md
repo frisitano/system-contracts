@@ -13,7 +13,7 @@ is selected and the draft stays outside active fork registries.
 
 ## Calls and authorization
 
-`drafts/builders/pq_registration/spec.py` accepts actual EELS frames.
+`drafts/builders/pq_registration.py` accepts actual EELS frames.
 Raw public request calldata is exactly 2484 bytes: builder BLS key48 + XMSS
 public key32 + proof2404. There is no selector, ABI padding or extra 32 bytes of
 PQ data. `BuilderRegistrationRequestInput` declares these widths. Public empty

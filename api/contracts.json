@@ -29,7 +29,7 @@
         }
       ],
       "domain": "history",
-      "reference_module": "forks/cancun/history/beacon_roots/spec.py",
+      "reference_module": "forks/cancun/history/beacon_roots.py",
       "runtime": "tests/fixtures/bytecode/beacon_roots.hex"
     },
     {
@@ -55,7 +55,7 @@
         }
       ],
       "domain": "history",
-      "reference_module": "forks/prague/history/block_hashes/spec.py",
+      "reference_module": "forks/prague/history/block_hashes.py",
       "runtime": "tests/fixtures/bytecode/history.hex"
     },
     {
@@ -91,11 +91,11 @@
         }
       ],
       "domain": "validators",
-      "reference_module": "forks/prague/validators/withdrawals/spec.py",
+      "reference_module": "forks/prague/validators/withdrawals.py",
       "runtime": "tests/fixtures/bytecode/withdrawals.hex",
       "input_schema": "ValidatorWithdrawalRequestInput",
       "output_schema": "ValidatorWithdrawalRequest",
-      "schema_module": "forks/prague/validators/withdrawals/spec.py"
+      "schema_module": "forks/prague/validators/withdrawals.py"
     },
     {
       "name": "consolidations",
@@ -130,11 +130,11 @@
         }
       ],
       "domain": "validators",
-      "reference_module": "forks/prague/validators/consolidations/spec.py",
+      "reference_module": "forks/prague/validators/consolidations.py",
       "runtime": "tests/fixtures/bytecode/consolidations.hex",
       "input_schema": "ValidatorConsolidationRequestInput",
       "output_schema": "ValidatorConsolidationRequest",
-      "schema_module": "forks/prague/validators/consolidations/spec.py"
+      "schema_module": "forks/prague/validators/consolidations.py"
     },
     {
       "name": "deposit",
@@ -183,7 +183,7 @@
       "address": "0x0000bff46984e3725691fa540a8c7589300d8282",
       "forks": [],
       "status": "deployed at inventory snapshot; future system-hook activation not selected",
-      "reference_module": "forks/amsterdam/builders/deposits/spec.py",
+      "reference_module": "forks/amsterdam/builders/deposits.py",
       "operations": [
         {
           "name": "execute",
@@ -195,7 +195,7 @@
       "runtime": "tests/fixtures/bytecode/builder_deposits.hex",
       "input_schema": "BuilderDepositRequest",
       "output_schema": "BuilderDepositRequest",
-      "schema_module": "forks/amsterdam/builders/deposits/spec.py"
+      "schema_module": "forks/amsterdam/builders/deposits.py"
     },
     {
       "name": "builder_exits",
@@ -203,7 +203,7 @@
       "address": "0x000064d678505ad48f8ccb093bc65613800e8282",
       "forks": [],
       "status": "deployed at inventory snapshot; future system-hook activation not selected",
-      "reference_module": "forks/amsterdam/builders/exits/spec.py",
+      "reference_module": "forks/amsterdam/builders/exits.py",
       "operations": [
         {
           "name": "execute",
@@ -215,7 +215,7 @@
       "runtime": "tests/fixtures/bytecode/builder_exits.hex",
       "input_schema": "BuilderExitRequestInput",
       "output_schema": "BuilderExitRequest",
-      "schema_module": "forks/amsterdam/builders/exits/spec.py"
+      "schema_module": "forks/amsterdam/builders/exits.py"
     }
   ],
   "infrastructure": [
@@ -223,7 +223,7 @@
       "name": "factory",
       "eip": 7997,
       "address": "0x4e59b44847b379578588920ca78fbf26c0b4956c",
-      "executor": "forks/prague/deployment/factory/spec.py:execute(Evm)",
+      "executor": "forks/prague/deployment/factory.py:execute(Evm)",
       "input": "salt32 ++ initcode",
       "output_bytes": 20,
       "status": "deployed infrastructure, not a privileged system hook",
@@ -236,7 +236,7 @@
       "name": "pq_validator_registration",
       "eip": 8483,
       "status": "proposed, opt-in, not deployed or activated by this package",
-      "reference_module": "drafts/validators/pq_registration/spec.py",
+      "reference_module": "drafts/validators/pq_registration.py",
       "input_bytes": 2516,
       "record_bytes": 132,
       "max_dequeued_per_call": 1024,
@@ -248,13 +248,13 @@
       "integration_revision": "dc9cc667f4e23a0bd2d1506175e8c776f81143b4",
       "input_schema": "ValidatorRegistrationRequestInput",
       "output_schema": "ValidatorRegistrationRequest",
-      "schema_module": "drafts/validators/pq_registration/spec.py"
+      "schema_module": "drafts/validators/pq_registration.py"
     },
     {
       "name": "pq_builder_registration",
       "eip": 8483,
       "status": "proposed, opt-in, not deployed or activated by this package",
-      "reference_module": "drafts/builders/pq_registration/spec.py",
+      "reference_module": "drafts/builders/pq_registration.py",
       "input_bytes": 2484,
       "record_bytes": 100,
       "max_dequeued_per_call": 1024,
@@ -266,13 +266,13 @@
       "integration_revision": "dc9cc667f4e23a0bd2d1506175e8c776f81143b4",
       "input_schema": "BuilderRegistrationRequestInput",
       "output_schema": "BuilderRegistrationRequest",
-      "schema_module": "drafts/builders/pq_registration/spec.py"
+      "schema_module": "drafts/builders/pq_registration.py"
     },
     {
       "name": "pq_voluntary_exit",
       "domain": "validators",
       "status": "local proposed XMSS-only transport extension; not upstream PR14 behavior or activated",
-      "reference_module": "drafts/validators/pq_voluntary_exit/spec.py",
+      "reference_module": "drafts/validators/pq_voluntary_exit.py",
       "formats": [
         {
           "scheme": "XMSS v1",
@@ -296,7 +296,7 @@
       "fee_policy": "count-inclusive dynamic quote; excess/count update on system call; no pre-fork fixed fee",
       "input_schema": "XMSSExitRequestInput",
       "output_schema": "XMSSExitRequest",
-      "schema_module": "drafts/validators/pq_voluntary_exit/spec.py"
+      "schema_module": "drafts/validators/pq_voluntary_exit.py"
     }
   ],
   "dependencies": [

@@ -10,22 +10,22 @@ from ethereum_types.bytes import Bytes32, Bytes48, Bytes96
 from ethereum_types.numeric import U64, U256
 
 from system_contracts.drafts.leanxmss.types import XmssSignature
-from system_contracts.drafts.validators.pq_voluntary_exit.spec import (
+from system_contracts.drafts.validators.pq_voluntary_exit import (
     XMSSExitRequest,
     XMSSExitRequestInput,
 )
-from system_contracts.forks.amsterdam.builders.deposits.spec import (
+from system_contracts.forks.amsterdam.builders.deposits import (
     BuilderDepositRequest,
 )
-from system_contracts.forks.amsterdam.builders.exits.spec import (
+from system_contracts.forks.amsterdam.builders.exits import (
     BuilderExitRequest,
     BuilderExitRequestInput,
 )
-from system_contracts.forks.prague.validators.consolidations.spec import (
+from system_contracts.forks.prague.validators.consolidations import (
     ValidatorConsolidationRequest,
     ValidatorConsolidationRequestInput,
 )
-from system_contracts.forks.prague.validators.withdrawals.spec import (
+from system_contracts.forks.prague.validators.withdrawals import (
     ValidatorWithdrawalRequest,
     ValidatorWithdrawalRequestInput,
 )
@@ -168,11 +168,11 @@ def test_exit_inputs_and_cl_records_have_distinct_fields() -> None:
 def test_registration_input_output_projection() -> None:
     from ethereum_types.bytes import Bytes64
 
-    from system_contracts.drafts.builders.pq_registration.spec import (
+    from system_contracts.drafts.builders.pq_registration import (
         BuilderRegistrationRequest,
         BuilderRegistrationRequestInput,
     )
-    from system_contracts.drafts.validators.pq_registration.spec import (
+    from system_contracts.drafts.validators.pq_registration import (
         ValidatorRegistrationRequest,
         ValidatorRegistrationRequestInput,
     )

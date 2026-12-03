@@ -18,13 +18,13 @@ from ethereum.state import Address
 from ethereum_types.bytes import Bytes4, Bytes32
 from ethereum_types.numeric import U64, U256
 
-from ....packed import PackedRecord
-from ....primitives import SYSTEM_ADDRESS, require, word
-from ....types import XmssPubkey
-from ....utils.fees import finish_block, get_fee
-from ....utils.queue import dequeue, enqueue
-from ...leanxmss.spec import verify as verify_xmss_default
-from ...leanxmss.types import SIGNATURE_LENGTH, XmssSignature, XmssVerifier
+from ...packed import PackedRecord
+from ...primitives import SYSTEM_ADDRESS, require, word
+from ...types import XmssPubkey
+from ...utils.fees import finish_block, get_fee
+from ...utils.queue import dequeue, enqueue
+from ..leanxmss.spec import verify as verify_xmss_default
+from ..leanxmss.types import SIGNATURE_LENGTH, XmssSignature, XmssVerifier
 
 EXIT_DOMAIN = bytes(keccak256(b"leanXMSS voluntary exit v1"))
 EXIT_LEAF_INDEX = 1

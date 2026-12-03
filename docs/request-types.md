@@ -1,6 +1,6 @@
 # Contract request types
 
-Each contract's `spec.py` defines its calldata and CL-facing schemas near the
+Each contract module defines its calldata and CL-facing schemas near the
 top, followed by entry points, operations and lower-level helpers. Later forks reuse unchanged definitions;
 no version suffix is needed while the fork/contract namespace is unambiguous.
 Naming changes do not change bytes, signing domains or protocol activation.
@@ -8,13 +8,13 @@ Naming changes do not change bytes, signing domains or protocol activation.
 | Contract package | Input type | CL-facing output type | Input / output encoding |
 |---|---|---|---|
 | forks/muir_glacier/validators/deposit | ValidatorDepositRequestInput | ValidatorDepositRequest | Solidity ABI / packed192 bytes, amount and index LE |
-| forks/prague/validators/withdrawals | ValidatorWithdrawalRequestInput | ValidatorWithdrawalRequest | Packed56, amount BE / packed76, caller added and amount LE |
-| forks/prague/validators/consolidations | ValidatorConsolidationRequestInput | ValidatorConsolidationRequest | Packed96 / packed116, caller added |
-| forks/amsterdam/builders/deposits | BuilderDepositRequest | Same type | Packed184 both ways; amount BE on input, LE on output |
-| forks/amsterdam/builders/exits | BuilderExitRequestInput | BuilderExitRequest | Packed48 / packed68, caller added |
-| drafts/validators/pq_registration | ValidatorRegistrationRequestInput | ValidatorRegistrationRequest | Packed2516 / packed132, proof removed and caller added |
-| drafts/builders/pq_registration | BuilderRegistrationRequestInput | BuilderRegistrationRequest | Packed2484 / packed100, proof removed and caller added |
-| drafts/validators/pq_voluntary_exit | XMSSExitRequestInput | XMSSExitRequest | Packed2452 / packed68, epoch/index LE, proof removed and caller added |
+| forks/prague/validators/withdrawals.py | ValidatorWithdrawalRequestInput | ValidatorWithdrawalRequest | Packed56, amount BE / packed76, caller added and amount LE |
+| forks/prague/validators/consolidations.py | ValidatorConsolidationRequestInput | ValidatorConsolidationRequest | Packed96 / packed116, caller added |
+| forks/amsterdam/builders/deposits.py | BuilderDepositRequest | Same type | Packed184 both ways; amount BE on input, LE on output |
+| forks/amsterdam/builders/exits.py | BuilderExitRequestInput | BuilderExitRequest | Packed48 / packed68, caller added |
+| drafts/validators/pq_registration.py | ValidatorRegistrationRequestInput | ValidatorRegistrationRequest | Packed2516 / packed132, proof removed and caller added |
+| drafts/builders/pq_registration.py | BuilderRegistrationRequestInput | BuilderRegistrationRequest | Packed2484 / packed100, proof removed and caller added |
+| drafts/validators/pq_voluntary_exit.py | XMSSExitRequestInput | XMSSExitRequest | Packed2452 / packed68, epoch/index LE, proof removed and caller added |
 
 There are15 structures: validator deposit input uses a NamedTuple after the
 existing ABI decoder has checked field widths. The other14 are PackedRecord

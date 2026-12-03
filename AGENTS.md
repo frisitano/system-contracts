@@ -11,10 +11,11 @@ readability and explicit state transitions over performance or abstractions.
 - Group contracts within each fork by validators, builders, history or
   deployment. Keep drafts distinct. Share types and helpers only when reused;
   keep contract-specific schemas and fork policies local.
-- Keep each contract in a package with spec.py; pinned bytecode belongs in
+- Use a named module for a single-file contract; keep a package only for
+  multiple implementation files or related assets. Pinned bytecode belongs in
   tests/fixtures/bytecode, loaded centrally by bytecode.py;
   keep __init__ small and link the originating EIP/source. Define contract
-  calldata/output schemas near the top of spec.py; use Input
+  calldata/output schemas near the top of the contract module; use Input
   for calldata and Request for CL-facing records, sharing identical fields
   where encodings can be selected explicitly. Follow types/constants with main
   entry points, operations and then lower-level helpers. Only the genuine

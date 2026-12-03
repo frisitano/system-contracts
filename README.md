@@ -15,13 +15,13 @@ contract interfaces, not JSON-RPC methods or a new wire ABI.
 
 | Contract | Reference | Routing |
 | --- | --- | --- |
-| Beacon roots, EIP-4788 | `forks/cancun/history/beacon_roots/spec.py` | Cancun/Prague reference registry |
+| Beacon roots, EIP-4788 | `forks/cancun/history/beacon_roots.py` | Cancun/Prague reference registry |
 | Validator deposit | `forks/muir_glacier/validators/deposit/spec.py` | Cancun/Prague reference registry |
-| History, EIP-2935 | `forks/prague/history/block_hashes/spec.py` | Prague reference registry |
-| Withdrawal requests, EIP-7002 | `forks/prague/validators/withdrawals/spec.py` | Prague reference registry |
-| Consolidation requests, EIP-7251 | `forks/prague/validators/consolidations/spec.py` | Prague reference registry |
+| History, EIP-2935 | `forks/prague/history/block_hashes.py` | Prague reference registry |
+| Withdrawal requests, EIP-7002 | `forks/prague/validators/withdrawals.py` | Prague reference registry |
+| Consolidation requests, EIP-7251 | `forks/prague/validators/consolidations.py` | Prague reference registry |
 | Builder deposits and exits, EIP-8282 | `forks/amsterdam/builders/` | Explicit opt-in; no active Prague system hooks |
-| Deterministic factory, EIP-7997 | `forks/prague/deployment/factory/spec.py` | Separate deployment infrastructure |
+| Deterministic factory, EIP-7997 | `forks/prague/deployment/factory.py` | Separate deployment infrastructure |
 
 These cover the seven deployed consensus-facing bytecode contracts in our
 [fixed-block mainnet inventory](docs/inventory.md), plus the deterministic
@@ -53,8 +53,9 @@ grouping them does not imply deployment or activation.
 
 ## Contract packages
 
-Each deployed contract has its own package within its fork/domain, containing
-`spec.py` and a small `__init__.py`. Later fork registries reuse
+Single-file contracts are named modules within their fork/domain. Packages
+remain where multiple implementation files or contract assets belong together
+(deposit ABI and leanXMSS shared types). Later fork registries reuse
 unchanged specs. Docstrings link to originating EIPs or canonical sources.
 Only validator deposit includes `interface.sol`: it has a genuine selector-based
 ABI and event. Raw-calldata contracts are described directly by Python schemas

@@ -13,19 +13,15 @@ from ethereum_types.numeric import U256, Uint
 
 from system_contracts import CONTRACTS, Fork
 from system_contracts.bytecode import load_runtime
-from system_contracts.forks.cancun.history.beacon_roots import (
-    spec as beacon_roots,
-)
+from system_contracts.forks.cancun.history import beacon_roots
 from system_contracts.forks.muir_glacier.validators.deposit import (
     spec as deposit,
 )
-from system_contracts.forks.prague.history.block_hashes import spec as history
-from system_contracts.forks.prague.validators.consolidations import (
-    spec as consolidations,
+from system_contracts.forks.prague.history import block_hashes as history
+from system_contracts.forks.prague.validators import (
+    consolidations as consolidations,
 )
-from system_contracts.forks.prague.validators.withdrawals import (
-    spec as withdrawals,
-)
+from system_contracts.forks.prague.validators import withdrawals
 
 USER = Address(b"\x12" * 20)
 OTHER = Address(b"\x34" * 20)

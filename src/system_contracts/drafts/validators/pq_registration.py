@@ -23,13 +23,13 @@ from ethereum.state import Address
 from ethereum_types.bytes import Bytes64
 from ethereum_types.numeric import U256
 
-from ....packed import PackedRecord
-from ....primitives import SYSTEM_ADDRESS, require, word
-from ....types import BlsPubkey, XmssPubkey
-from ....utils.queue import enqueue
-from ...leanxmss.spec import verify_leaf_zero as verify_xmss_default
-from ...leanxmss.types import SIGNATURE_LENGTH, XmssSignature, XmssVerifier
-from ...registration import check_proof, get_fee, process_system_call
+from ...packed import PackedRecord
+from ...primitives import SYSTEM_ADDRESS, require, word
+from ...types import BlsPubkey, XmssPubkey
+from ...utils.queue import enqueue
+from ..leanxmss.spec import verify_leaf_zero as verify_xmss_default
+from ..leanxmss.types import SIGNATURE_LENGTH, XmssSignature, XmssVerifier
+from ..registration import check_proof, get_fee, process_system_call
 
 INPUT_LENGTH = 112
 REQUEST_LENGTH = INPUT_LENGTH + SIGNATURE_LENGTH
