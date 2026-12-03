@@ -21,13 +21,13 @@ These are proposed CL-facing payloads; no Engine API/EIP-7685 envelope or CL
 consumer is implemented. Epoch is earliest-valid CL epoch, not scheduling time;
 EL does not compare it against block time or hold requests until that epoch.
 
-## XMSS v2: verify possession of the exit authority in EL
+## XMSS v1: verify possession of the exit authority in EL
 
 The XMSS signature must use leaf 1 (its first four bytes are little-endian) and
 verify over:
 
 ```python
-EXIT_DOMAIN = keccak256(b"leanXMSS voluntary exit v2")
+EXIT_DOMAIN = keccak256(b"leanXMSS voluntary exit v1")
 message = keccak256(
     EXIT_DOMAIN
     + chain_id.to_bytes(32, "big")
@@ -45,11 +45,11 @@ The CL must match the verified key to the validator's registration and decide
 scheme eligibility, earliest epoch and exit eligibility. The relayer is unsigned
 and grants no authority here.
 
-PR14's no-epoch v1 signatures are **not** accepted by this v2 transport. A v2
+PR14's no-epoch signatures are **not** accepted by this epoch-bearing v1 transport. A v1
 signature must be created with a fresh/unused leaf 1 under a suitable key;
 never re-sign the changed message with an already-used leaf 1. Retransmitting
 the same signature bytes is safe; CL exit processing must handle duplicates.
-The committed v2 fixtures use fresh public test keys and one signature per key,
+The committed v1 fixtures use fresh public test keys and one signature per key,
 produced and verified by the pinned leanVM Rust signer. They are local fixtures,
 not published upstream PR14 vectors. The original vectors remain for regression
 and explicit legacy rejection tests.
@@ -84,11 +84,11 @@ EELS owns value transfer, journals, static-write errors and rollback.
 ## Evidence and limits
 
 Tests cover rejection of removed BLS and former tagged calls, exact widths, XMSS
-v2 epoch/index/key/chain binding, bounded FIFO drains, system-call fee updates, lack of a fixed admission cap, inhibition and
+v1 epoch/index/key/chain binding, bounded FIFO drains, system-call fee updates, lack of a fixed admission cap, inhibition and
 rollback. Fresh test-key fixtures remain unchanged; pins are recorded in
 `tests/fixtures/xmss_exit_sources.json`. Original PR14 vectors remain only for
-legacy rejection. No matching v2 runtime exists, so these are semantic/state
-and cryptographic-fixture tests, not v2 bytecode differential execution.
+legacy rejection. No matching v1 runtime exists, so these are semantic/state
+and cryptographic-fixture tests, not v1 bytecode differential execution.
 The leaf-zero EVM wrapper cannot verify these leaf-one exits. No formal proof,
 security audit, full gas/OOG model, CL integration or production activation is
 claimed. Removing this EL transport does not modify CL BLS voluntary exits or

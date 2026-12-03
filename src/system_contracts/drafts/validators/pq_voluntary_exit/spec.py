@@ -2,7 +2,7 @@
 
 Pin: ethereum/leanxmss-evm-verifier@593b5927a228ccc59fcdff11a4934e50e52e0afc.
 
-The epoch-bearing v2 digest and registration-style FIFO are a local extension,
+The epoch-bearing v1 digest and registration-style FIFO are a local extension,
 not PR14 behavior or an activated Ethereum interface. Only XMSS exits are
 accepted. Signatures are checked at leaf 1 and omitted from queued records.
 The CL decides validator/key binding, eligibility, earliest-valid epoch and
@@ -25,7 +25,7 @@ from ....utils.queue import dequeue, enqueue
 from ...leanxmss.spec import verify as verify_xmss_default
 from ...leanxmss.types import SIGNATURE_LENGTH, XmssSignature, XmssVerifier
 
-EXIT_DOMAIN = bytes(keccak256(b"leanXMSS voluntary exit v2"))
+EXIT_DOMAIN = bytes(keccak256(b"leanXMSS voluntary exit v1"))
 EXIT_LEAF_INDEX = 1
 INPUT_LENGTH = 48
 REQUEST_LENGTH = INPUT_LENGTH + SIGNATURE_LENGTH
@@ -37,7 +37,7 @@ MAX_REQUESTS_PER_BLOCK = 16
 
 @dataclass(frozen=True)
 class XMSSExitRequestInput(PackedRecord):
-    """XMSS v2 body with signed earliest epoch; CL checks authority."""
+    """XMSS v1 body with signed earliest epoch; CL checks authority."""
 
     epoch: U64
     validator_index: U64
@@ -56,7 +56,7 @@ class XMSSExitRequest(PackedRecord):
 
 
 def exit_message(chain_id: U256, validator_input: bytes) -> Bytes32:
-    """Hash v2 domain, chain word, LE earliest epoch/index and XMSS key."""
+    """Hash v1 domain, chain word, LE earliest epoch/index and XMSS key."""
     require(len(validator_input) == INPUT_LENGTH, "input must be 48 bytes")
     return Bytes32(keccak256(EXIT_DOMAIN + word(chain_id) + validator_input))
 

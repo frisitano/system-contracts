@@ -254,7 +254,7 @@
       "reference_module": "drafts/validators/pq_voluntary_exit/spec.py",
       "formats": [
         {
-          "scheme": "XMSS v2",
+          "scheme": "XMSS v1",
           "input_bytes": 2452,
           "record_bytes": 68,
           "verification": "EL leaf1 over signed epoch/index/key and chain; CL key/eligibility checks",

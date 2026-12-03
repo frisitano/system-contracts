@@ -1,22 +1,22 @@
 {
-  "classification": "local XMSS-only exit transport with epoch-bearing v2; not an upstream interface",
+  "classification": "local XMSS-only exit transport with epoch-bearing v1; not an upstream interface",
   "xmss_basis": {
     "repository": "https://github.com/ethereum/leanxmss-evm-verifier",
     "revision": "593b5927a228ccc59fcdff11a4934e50e52e0afc",
-    "note": "v1 format retained only in legacy fixtures/history; local v2 changes digest/wire/queue; FIFO now follows registration-style four-header/system-call updates; scheme prefix removed without changing signed message or record storage"
+    "note": "PR14 no-epoch format retained only in legacy fixtures/history; local epoch-bearing v1 changes digest/wire/queue; registration-style FIFO; no scheme prefix"
   },
-  "xmss_v2_fixture": {
+  "limits": "no XMSS v1 transport bytecode differential, CL implementation, formal crypto proof/audit or gas equivalence",
+  "xmss_v1_fixture": {
     "path": "pq_exit_epoch_vectors.json",
-    "sha256": "f003d160f595725d752b903353c974d93ce4caebe3f0171256958e045bc08c0b",
+    "sha256": "5f311bab4674c33c463fba2934e2944cc6608620b331e834f9ba82eacb74e2d8",
     "generator_repository": "https://github.com/ethereum/leanxmss-evm-verifier",
     "generator_revision": "cf5af0a662371f748bee3e9d3111ff7c406b4219",
     "generator_path": "xmss/src/main.rs",
     "upstream_source_sha256": "a1fbed79c004d6140b33766afc0ee2fb711065bf981d886dda08edb40e83a84c",
-    "local_source_sha256": "a2e1d650499c2d6609a1ace6418045e03004ddc6b6e0d2700dfdd3be1a49fc06",
-    "local_changes": "fresh test-key seed namespace; epoch/index LE and chain-bound v2 message; emit two fresh leaf1 signatures, one per key",
+    "local_source_sha256": "fc36be817b5da4c5b6d7b59d71e7b0b6d5cfe6c4b4c641acd2474d0cf8ea5b09",
+    "local_changes": "fresh epoch-exit-v1-fresh-20261203 test-key seed namespace; epoch/index LE and chain-bound v1 message; two fresh keys sign leaf1 once each",
     "signer_repository": "https://github.com/leanEthereum/leanVM",
     "signer_revision": "f5f3672f2b72d3f89dbbaeff18a53a73c975d620",
-    "command": "cargo run --release --locked -- --chain-id 31337 --out ../xmss_epoch_exit_vectors.json"
-  },
-  "limits": "no XMSS v2 transport bytecode differential, CL implementation, formal crypto proof/audit or gas equivalence"
+    "command": "cargo run --release --locked -- --chain-id 31337 --out ../epoch-v1-vectors.json"
+  }
 }

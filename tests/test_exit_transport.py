@@ -53,7 +53,7 @@ def test_removed_bls_requests_revert_without_verification_or_writes(body):
 
 
 @pytest.mark.parametrize("index", [0, 1])
-def test_real_xmss_v2_epoch_bound_message_is_forwarded(index):
+def test_real_xmss_v1_epoch_bound_message_is_forwarded(index):
     state = setup()
     data = request(index)
     assert len(data) == 2452
@@ -81,7 +81,7 @@ def test_real_xmss_rejects_changed_epoch_and_legacy_no_epoch_signature():
     old = json.loads(
         (Path(__file__).parent / "fixtures/pq_exit_vectors.json").read_text()
     )["exits"][0]
-    # Even a correctly sized v2 packet must not accept a v1 signature.
+    # Correct width must not admit a legacy signature without an epoch.
     body = pq.XMSSExitRequestInput(
         U64(0),
         U64(old["validatorIndex"]),
@@ -169,3 +169,18 @@ def test_former_tagged_requests_revert_before_verification(tag):
     assert isinstance(result.error, Revert)
     assert not result.logs
     assert state == before
+
+
+def test_signature_is_bound_to_v1_domain():
+    from ethereum.crypto.hash import keccak256
+
+    from .test_pq_voluntary_exit import CHAIN_ID, word
+
+    data = request()
+    decoded = pq.XMSSExitRequestInput.decode(data, byteorder="little")
+    previous_domain_message = keccak256(
+        keccak256(b"leanXMSS voluntary exit v2") + word(CHAIN_ID) + data[:48]
+    )
+    assert not pq.verify_xmss_default(
+        decoded.public_key, previous_domain_message, decoded.signature
+    )
