@@ -39,9 +39,7 @@ def test_inventory_matches_all_eight_runtime_fixtures():
     inventory = json.loads((root / "api/mainnet-inventory.json").read_text())
     assert len(inventory["accounts"]) == 8
     for account in inventory["accounts"]:
-        code = bytes.fromhex(
-            (root / "tests/fixtures" / account["fixture"]).read_text()
-        )
+        code = bytes.fromhex((root / account["fixture"]).read_text())
         assert len(code) == account["code_bytes"]
         assert "0x" + keccak256(code).hex() == account["code_keccak256"]
     assert builder_deposits.ADDRESS not in CANONICAL

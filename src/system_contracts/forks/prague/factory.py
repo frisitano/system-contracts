@@ -10,11 +10,10 @@ from ethereum.forks.prague.vm.instructions.system import create2
 from ethereum.state import Address
 from ethereum_types.numeric import U256, Uint
 
+from ..._eels_code import CODE
+
 ADDRESS = Address(bytes.fromhex("4e59b44847b379578588920ca78fbf26c0b4956c"))
-RUNTIME = bytes.fromhex(
-    "7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe0"
-    "3601600081602082378035828234f58015156039578182fd5b8082525050506014600cf3"
-)
+RUNTIME = CODE["factory"]
 
 
 def execute(evm: Evm) -> None:

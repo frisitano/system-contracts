@@ -30,7 +30,9 @@ def isolated_builder_dispatch(monkeypatch):
     """
     for module in MODULES:
         name = module.__name__.rsplit(".", 1)[-1]
-        code = bytes.fromhex((FIXTURES / f"{name}.hex").read_text())
+        code = bytes.fromhex(
+            (FIXTURES.parents[1] / "bytecode" / name / "main.hex").read_text()
+        )
         monkeypatch.setitem(CODE, module.ADDRESS, code)
         monkeypatch.setitem(
             CONTRACTS[Fork.PRAGUE], module.ADDRESS, module.execute
@@ -82,7 +84,9 @@ def request(module, caller=USER, payload=None, value=None, **kwargs):
 def test_fixture_provenance():
     sources = json.loads((FIXTURES / "builders-sources.json").read_text())
     for name, source in sources.items():
-        code = bytes.fromhex((FIXTURES / f"{name}.hex").read_text())
+        code = bytes.fromhex(
+            (FIXTURES.parents[1] / "bytecode" / name / "main.hex").read_text()
+        )
         assert hashlib.sha256(code).hexdigest() == source["sha256"]
         assert source["mainnet_block"] == 26548293
 

@@ -205,7 +205,9 @@ def test_fixture_source_provenance():
     from pathlib import Path
 
     fixture_dir = Path(__file__).parent / "fixtures"
-    fixture = bytes.fromhex((fixture_dir / "factory.hex").read_text())
+    fixture = bytes.fromhex(
+        (fixture_dir.parents[1] / "bytecode/factory/main.hex").read_text()
+    )
     provenance = json.loads((fixture_dir / "factory-sources.json").read_text())
     assert factory.RUNTIME == fixture
     assert hashlib.sha256(fixture).hexdigest() == provenance["runtime_sha256"]

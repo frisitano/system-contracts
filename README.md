@@ -34,6 +34,18 @@ The [PQ voluntary-exit draft](docs/drafts/pq-validator-exit.md) is opt-in,
 separate from deployed coverage, with a mandatory external XMSS verifier.
 No cryptographic verification implementation is supplied.
 
+## Bytecode
+
+Canonical deployed runtime lives in `bytecode/<contract>/main.hex`, following
+[sys-asm's layout](https://github.com/ethereum/sys-asm/tree/main/bytecode).
+The package and tests load these same files; Python runtime literals are not
+maintained separately. Provenance manifests and non-bytecode test vectors stay
+in `tests/fixtures`.
+
+In sys-asm, `ctor.hex` is deployment/init code, while `main.hex` is the runtime
+it returns for storage at the contract address. This repository currently keeps
+runtime only; no constructor bytecode is synthesized or implied.
+
 ## Run
 
 ```sh

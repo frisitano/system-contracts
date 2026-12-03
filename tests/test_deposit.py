@@ -71,7 +71,9 @@ def register_deposit(monkeypatch):
     monkeypatch.setitem(
         CODE,
         deposit.ADDRESS,
-        bytes.fromhex((FIXTURES / "deposit.hex").read_text()),
+        bytes.fromhex(
+            (FIXTURES.parents[1] / "bytecode/deposit/main.hex").read_text()
+        ),
     )
 
 
