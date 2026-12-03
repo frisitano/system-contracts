@@ -1,0 +1,19 @@
+{
+  "repository": "https://github.com/ethereum/solidity-deposit-contract",
+  "revision": "5bf2741b50c58b844225f89018041c5d54726f8e",
+  "license": "CC0-1.0",
+  "source_path": "deposit_contract.sol",
+  "artifact_path": "deposit_contract.json",
+  "artifact_sha256": "fbb573648e4fe96a6b731768cbf5165f5037d7bd29f43359c5316eeb9edc78e6",
+  "runtime_sha256": "5aaa8327c5765ec883224895ca02cade2871e12dad0197bdc791efc91c7ef18d",
+  "runtime_bytes": 6358,
+  "creation_runtime_offset": 275,
+  "mainnet_address": "0x00000000219ab540356cBB839Cbe05303d7705Fa",
+  "mainnet_rpc": "https://ethereum-rpc.publicnode.com",
+  "observation_date": "2026-12-03",
+  "block_tag": "finalized",
+  "verification": "eth_getCode result equals byte-for-byte the 6358-byte suffix at offset 275 of the pinned creation bytecode. No locally guessed compilation.",
+  "block_number": 26548293,
+  "block_hash": "0x376856ace2b6ebb7055cab2dace6d1c50af61e59929e72e4792f5950dee5cbd8",
+  "source_sha256": "2a8db249155e8502e1132f14410b8d7b2a924512723ed07a08167477d8f8c073"
+}
