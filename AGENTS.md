@@ -21,7 +21,7 @@ readability and explicit state transitions over performance or abstractions.
   where encodings can be selected explicitly. Follow types/constants with main
   entry points, operations and then lower-level helpers. Only the genuine
   selector-based validator deposit ABI needs deposit.sol. Document raw call
-  formats in Python/docs, never invent ABI selectors.
+  formats in Python, never invent ABI selectors.
 - Use the pinned execution-specs types and state implementation, not parallel
   account/storage models. Keep the semantic/gas boundary explicit.
 - Use EELS fixed-width request fields and annotate handler locals when useful.

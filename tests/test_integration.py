@@ -1,11 +1,8 @@
-"""Check integrated EELS-frame routing and fixed-block coverage."""
+"""Check integrated EELS-frame routing and opt-in builder references."""
 
-import json
 from dataclasses import replace
-from pathlib import Path
 
 import pytest
-from ethereum.crypto.hash import keccak256
 from ethereum.forks.prague.state_tracker import (
     copy_tx_state,
     set_account,
@@ -38,14 +35,7 @@ from .helpers import Call, message_for
 from .test_deposit import VALUE, calldata, h
 
 
-def test_inventory_matches_all_eight_runtime_fixtures():
-    root = Path(__file__).parents[1]
-    inventory = json.loads((root / "api/mainnet-inventory.json").read_text())
-    assert len(inventory["accounts"]) == 8
-    for account in inventory["accounts"]:
-        code = bytes.fromhex((root / account["fixture"]).read_text())
-        assert len(code) == account["code_bytes"]
-        assert "0x" + keccak256(code).hex() == account["code_keccak256"]
+def test_builder_references_remain_opt_in():
     assert builder_deposits.ADDRESS not in CANONICAL
     assert builder_exits.ADDRESS not in CANONICAL
     assert set(BUILDER_REFERENCES) == {

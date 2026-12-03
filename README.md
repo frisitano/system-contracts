@@ -6,10 +6,7 @@ Handlers accept its `Evm` frame, like precompiles. EELS owns messages, value
 transfer, state journals, exceptions and rollback. There is no separate call,
 context, account or result model.
 
-Tooling follows execution-specs: uv, just, pytest, Ruff and strict mypy. The
-central interface catalogue is inspired by
-[execution-apis](https://github.com/ethereum/execution-apis); these are EVM
-contract interfaces, not JSON-RPC methods or a new wire ABI.
+Tooling follows execution-specs: uv, just, pytest, Ruff and strict mypy.
 
 ## Coverage
 
@@ -23,19 +20,17 @@ contract interfaces, not JSON-RPC methods or a new wire ABI.
 | Builder deposits and exits, EIP-8282 | `forks/amsterdam/builders/` | Explicit opt-in; no active Prague system hooks |
 | Deterministic factory, EIP-7997 | `forks/prague/deployment/factory.py` | Separate deployment infrastructure |
 
-These cover the seven deployed consensus-facing bytecode contracts in our
-[fixed-block mainnet inventory](docs/inventory.md), plus the deterministic
-factory. This is not a catalogue of every application contract. Deployment
-alone does not establish activation: the observed configuration lists five
-current protocol contracts; both builder contracts were deployed ahead of
-system-hook activation. The references do not implement full block processing.
+These references cover seven enumerated consensus-facing bytecode contracts
+plus the deterministic factory, not every application contract. Deployment and
+activation are separate: builder references remain explicit opt-in and are not
+active Prague system hooks. Full block processing is outside this package.
 
-The [PQ voluntary-exit draft](docs/drafts/pq-validator-exit.md) and
-[PQ validator preregistration draft](docs/drafts/pq-validator-registration.md)
-and [PQ builder registration draft](docs/drafts/pq-builder-registration.md)
+The PQ voluntary-exit draft and
+PQ validator preregistration draft
+and PQ builder registration draft
 are opt-in,
 separate from deployed coverage. XMSS paths use the tested Python
-[leanXMSS dependency](docs/drafts/leanxmss.md), with explicit overrides.
+leanXMSS dependency, with explicit overrides.
 Its separate runtime is an upstream test wrapper, not a deployed contract.
 The exit draft accepts only XMSS v1 exits with a signed earliest-valid epoch. These wire formats and
 queue layouts are local design extensions, not upstream PR14 behavior.
@@ -107,7 +102,7 @@ fixed-size EELS subtype; parsing their cryptographic internals remains separate.
 
 Each `execute(evm: Evm) -> None` sets `evm.output`. Named operations expose
 readable logic; small helpers encode words and access the actual EELS journal.
-The [scoped interpreter adapter](docs/eels.md) runs handlers during real EELS
+The scoped interpreter adapter runs handlers during real EELS
 message processing, including nested calls. Its default verification mode also
 executes canonical bytecode, comparing effects and retaining the bytecode gas
 and error result. It provides no speedup. Opt-in semantic mode skips that
@@ -120,11 +115,4 @@ outside scope. The interpreter adapter is process-global and serial; semantic
 execution is not CPU-bounded by the bytecode gas budget. Do not serve untrusted
 workloads using this research adapter.
 
-- [Execution boundary](docs/specification.md)
-- [Interfaces and layouts](docs/contracts/README.md)
-- [Machine-readable catalogue](api/contracts.json)
-- [Inventory and exclusions](docs/inventory.md)
-- [Third-party provenance](THIRD_PARTY.md)
-
-Request schema names, input/output encodings and Engine API transport boundaries
-are listed in [Contract request types](docs/request-types.md).
+Third-party source pins and licensing are recorded in [THIRD_PARTY.md](THIRD_PARTY.md).
