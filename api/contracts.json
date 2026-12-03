@@ -248,10 +248,10 @@
       "integration_revision": "dc9cc667f4e23a0bd2d1506175e8c776f81143b4"
     },
     {
-      "name": "pq_exit",
+      "name": "pq_voluntary_exit",
       "domain": "validators",
       "status": "local proposed XMSS-only transport extension; not upstream PR14 behavior or activated",
-      "reference_module": "drafts/validators/pq_exit/spec.py",
+      "reference_module": "drafts/validators/pq_voluntary_exit/spec.py",
       "formats": [
         {
           "tag": "0x01",

@@ -18,8 +18,8 @@ def test_deployed_contract_packages_are_self_contained():
         )
 
 
-def test_pq_exit_has_no_fabricated_runtime():
-    resource = files("system_contracts.drafts.validators.pq_exit")
+def test_pq_voluntary_exit_has_no_fabricated_runtime():
+    resource = files("system_contracts.drafts.validators.pq_voluntary_exit")
     assert resource.joinpath("spec.py").is_file()
     assert not resource.joinpath("runtime.hex").is_file()
 

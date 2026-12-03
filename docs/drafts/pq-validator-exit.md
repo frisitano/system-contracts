@@ -1,6 +1,6 @@
 # Draft: XMSS voluntary-exit transport
 
-`drafts/validators/pq_exit/spec.py` accepts only XMSS exits. BLS-tagged requests
+`drafts/validators/pq_voluntary_exit/spec.py` accepts only XMSS exits. BLS-tagged requests
 are rejected before cryptographic verification or state writes. This is a local
 extension of [PR14](https://github.com/ethereum/leanxmss-evm-verifier/pull/14)
 at `593b5927a228ccc59fcdff11a4934e50e52e0afc`, not an activated interface.

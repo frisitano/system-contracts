@@ -9,12 +9,12 @@ from ethereum.forks.prague.vm.exceptions import Revert
 from ethereum_types.bytes import Bytes32
 from ethereum_types.numeric import U64
 
-from system_contracts.drafts.validators.pq_exit import spec as pq
+from system_contracts.drafts.validators.pq_voluntary_exit import spec as pq
 from system_contracts.primitives import SYSTEM_ADDRESS
 from system_contracts.utils import queue
 
 from .conftest import CODE, OTHER, USER
-from .test_pq_exit import ADDRESS, load, request, run, setup
+from .test_pq_voluntary_exit import ADDRESS, load, request, run, setup
 
 
 def unhex(value):

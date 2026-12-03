@@ -10,7 +10,7 @@ from ethereum_types.bytes import Bytes32, Bytes48, Bytes96
 from ethereum_types.numeric import U64, U256
 
 from system_contracts.drafts.leanxmss.types import XmssSignature
-from system_contracts.drafts.validators.pq_exit.spec import (
+from system_contracts.drafts.validators.pq_voluntary_exit.spec import (
     XMSSExitRecord,
     XMSSExitRequest,
 )
