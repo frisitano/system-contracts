@@ -208,7 +208,7 @@ def test_registration_input_output_projection() -> None:
 def test_deposit_output_matches_eels_event_extraction() -> None:
     from ethereum.forks.prague.requests import extract_deposit_data
 
-    from system_contracts.forks.muir_glacier.validators.deposit.spec import (
+    from system_contracts.forks.muir_glacier.validators.deposit import (
         ValidatorDepositRequest,
         ValidatorDepositRequestInput,
         encode_bytes,

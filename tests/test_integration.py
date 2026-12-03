@@ -27,12 +27,10 @@ from system_contracts.forks.amsterdam.builders import (
     deposits as builder_deposits,
 )
 from system_contracts.forks.amsterdam.builders import exits as builder_exits
-from system_contracts.forks.muir_glacier.validators.deposit import (
-    spec as deposit,
-)
+from system_contracts.forks.muir_glacier.validators import deposit as deposit
 from system_contracts.forks.prague.deployment import factory
-from system_contracts.primitives import write_storage
 from system_contracts.runtime import BUILDER_REFERENCES
+from system_contracts.utils.helpers import write_storage
 
 from .conftest import CODE as FIXTURE_CODE
 from .conftest import USER, new_state

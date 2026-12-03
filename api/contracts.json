@@ -170,12 +170,12 @@
         }
       ],
       "domain": "validators",
-      "reference_module": "forks/muir_glacier/validators/deposit/spec.py",
-      "solidity_interface": "forks/muir_glacier/validators/deposit/interface.sol",
+      "reference_module": "forks/muir_glacier/validators/deposit.py",
+      "solidity_interface": "forks/muir_glacier/validators/deposit.sol",
       "runtime": "tests/fixtures/bytecode/deposit.hex",
       "input_schema": "ValidatorDepositRequestInput",
       "output_schema": "ValidatorDepositRequest",
-      "schema_module": "forks/muir_glacier/validators/deposit/spec.py"
+      "schema_module": "forks/muir_glacier/validators/deposit.py"
     },
     {
       "name": "builder_deposits",

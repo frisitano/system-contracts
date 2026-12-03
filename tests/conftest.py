@@ -14,9 +14,7 @@ from ethereum_types.numeric import U256, Uint
 from system_contracts import CONTRACTS, Fork
 from system_contracts.bytecode import load_runtime
 from system_contracts.forks.cancun.history import beacon_roots
-from system_contracts.forks.muir_glacier.validators.deposit import (
-    spec as deposit,
-)
+from system_contracts.forks.muir_glacier.validators import deposit as deposit
 from system_contracts.forks.prague.history import block_hashes as history
 from system_contracts.forks.prague.validators import (
     consolidations as consolidations,

@@ -21,7 +21,7 @@ from ethereum.state import Address
 from .forks.amsterdam.builders import deposits as builder_deposits
 from .forks.amsterdam.builders import exits as builder_exits
 from .forks.cancun.history import beacon_roots
-from .forks.muir_glacier.validators.deposit import spec as deposit
+from .forks.muir_glacier.validators import deposit as deposit
 from .forks.prague.history import block_hashes as history
 from .forks.prague.validators import consolidations, withdrawals
 

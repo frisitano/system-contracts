@@ -7,7 +7,7 @@ Naming changes do not change bytes, signing domains or protocol activation.
 
 | Contract package | Input type | CL-facing output type | Input / output encoding |
 |---|---|---|---|
-| forks/muir_glacier/validators/deposit | ValidatorDepositRequestInput | ValidatorDepositRequest | Solidity ABI / packed192 bytes, amount and index LE |
+| forks/muir_glacier/validators/deposit.py | ValidatorDepositRequestInput | ValidatorDepositRequest | Solidity ABI / packed192 bytes, amount and index LE |
 | forks/prague/validators/withdrawals.py | ValidatorWithdrawalRequestInput | ValidatorWithdrawalRequest | Packed56, amount BE / packed76, caller added and amount LE |
 | forks/prague/validators/consolidations.py | ValidatorConsolidationRequestInput | ValidatorConsolidationRequest | Packed96 / packed116, caller added |
 | forks/amsterdam/builders/deposits.py | BuilderDepositRequest | Same type | Packed184 both ways; amount BE on input, LE on output |

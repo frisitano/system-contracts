@@ -19,7 +19,7 @@ Use a real EELS `Message` and `process_message_call` within the scoped adapter
 in [eels.md](eels.md). As with precompiles, the EELS interpreter constructs the
 frame, transfers value, catches its own exceptions and restores its journal on
 failure. Handlers read `evm.message`, use EELS storage and append EELS logs.
-`primitives.py` contains word/calldata encoding and small state/log helpers;
+`utils/helpers.py` contains word/calldata encoding and small state/log helpers;
 it defines no execution state or custom errors. Static writes raise EELS
 `WriteInStaticContext`; failed conditions raise EELS `Revert`.
 

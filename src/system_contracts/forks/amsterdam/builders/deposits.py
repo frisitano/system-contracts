@@ -20,9 +20,9 @@ from ethereum_types.bytes import Bytes32, Bytes96
 from ethereum_types.numeric import U64, U256
 
 from ....packed import PackedRecord
-from ....primitives import SYSTEM_ADDRESS, require, word
 from ....types import BlsPubkey
 from ....utils.fees import finish_block, get_fee
+from ....utils.helpers import SYSTEM_ADDRESS, require, word
 from ....utils.queue import dequeue, enqueue
 
 ADDRESS = Address(bytes.fromhex("0000bff46984e3725691fa540a8c7589300d8282"))

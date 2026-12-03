@@ -18,9 +18,7 @@ def test_contract_specs_and_separate_fixtures_are_available():
         assert source.is_file()
         assert not source.with_name("runtime.hex").is_file()
         assert load_runtime(name)
-        assert source.with_name("interface.sol").is_file() == (
-            name == "deposit"
-        )
+        assert source.with_suffix(".sol").is_file() == (name == "deposit")
         assert "https://eips.ethereum.org/EIPS/eip-" in source.read_text()
 
 

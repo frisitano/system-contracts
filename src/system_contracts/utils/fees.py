@@ -8,7 +8,7 @@ counting and timing rules stay in the relevant fork/domain policy modules.
 from ethereum.forks.prague.vm import Evm
 from ethereum_types.numeric import U256
 
-from ..primitives import read_storage, require, write_storage
+from .helpers import read_storage, require, write_storage
 from .queue import COUNT_SLOT
 
 EXCESS_SLOT = U256(0)

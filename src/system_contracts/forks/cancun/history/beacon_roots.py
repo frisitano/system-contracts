@@ -17,7 +17,7 @@ from ethereum.state import Address
 from ethereum_types.bytes import Bytes32
 from ethereum_types.numeric import U256
 
-from ....primitives import (
+from ....utils.helpers import (
     SYSTEM_ADDRESS,
     calldata_word,
     read_storage,

@@ -32,7 +32,7 @@ from ethereum.state import Address
 
 from .bytecode import CODE
 from .forks.cancun.history import beacon_roots
-from .forks.muir_glacier.validators.deposit import spec as deposit
+from .forks.muir_glacier.validators import deposit as deposit
 from .forks.prague.deployment import factory
 from .forks.prague.history import block_hashes as history
 from .forks.prague.validators import consolidations, withdrawals

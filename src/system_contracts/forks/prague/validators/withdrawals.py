@@ -20,8 +20,8 @@ from ethereum.state import Address
 from ethereum_types.numeric import U64, U256
 
 from ....packed import PackedRecord
-from ....primitives import SYSTEM_ADDRESS, require, word
 from ....types import BlsPubkey
+from ....utils.helpers import SYSTEM_ADDRESS, require, word
 from ....utils.queue import dequeue, enqueue
 from .fees import finish_block, get_fee
 

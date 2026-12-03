@@ -42,7 +42,7 @@ files = ["src", "tests/helpers.py", "tests/test_packed_records.py"]
 follow_imports = "silent"
 
 [tool.setuptools.package-data]
-"*" = ["interface.sol"]
+"*" = ["*.sol"]
 
 [tool.basedpyright]
 # Read EELS inline annotations without requiring separate stub files.

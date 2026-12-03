@@ -31,15 +31,15 @@ from ethereum.state import Address
 from ethereum_types.bytes import Bytes4, Bytes8, Bytes32, Bytes96
 from ethereum_types.numeric import U64, U256
 
-from .....packed import PackedRecord
-from .....primitives import (
+from ....packed import PackedRecord
+from ....types import BlsPubkey
+from ....utils.helpers import (
     read_storage,
     require,
     require_writable,
     word,
     write_storage,
 )
-from .....types import BlsPubkey
 
 ADDRESS = Address(bytes.fromhex("00000000219ab540356cbb839cbe05303d7705fa"))
 # Storage: frontier branches[0..31], deposit_count[32], zero_hashes[33..64].

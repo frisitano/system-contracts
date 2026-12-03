@@ -9,7 +9,6 @@ from ethereum.forks.prague.vm import Evm
 from ethereum_types.bytes import Bytes4, Bytes32
 from ethereum_types.numeric import U256
 
-from ..primitives import read_storage, require, word
 from ..types import BlsPubkey, XmssPubkey
 from ..utils.fees import (
     EXCESS_SLOT,
@@ -18,6 +17,7 @@ from ..utils.fees import (
     fake_exponential,
     finish_block,
 )
+from ..utils.helpers import read_storage, require, word
 from ..utils.queue import COUNT_SLOT, dequeue
 from .leanxmss.types import XmssSignature, XmssVerifier
 

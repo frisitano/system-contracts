@@ -16,7 +16,7 @@ from ethereum.forks.prague.vm import Evm
 from ethereum_types.bytes import FixedBytes
 from ethereum_types.numeric import U256
 
-from ...primitives import require, word
+from ...utils.helpers import require, word
 from .types import SIGNATURE_LENGTH
 
 LAYER_LENGTH = 1200

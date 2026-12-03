@@ -16,7 +16,7 @@ contract interfaces, not JSON-RPC methods or a new wire ABI.
 | Contract | Reference | Routing |
 | --- | --- | --- |
 | Beacon roots, EIP-4788 | `forks/cancun/history/beacon_roots.py` | Cancun/Prague reference registry |
-| Validator deposit | `forks/muir_glacier/validators/deposit/spec.py` | Cancun/Prague reference registry |
+| Validator deposit | `forks/muir_glacier/validators/deposit.py` | Cancun/Prague reference registry |
 | History, EIP-2935 | `forks/prague/history/block_hashes.py` | Prague reference registry |
 | Withdrawal requests, EIP-7002 | `forks/prague/validators/withdrawals.py` | Prague reference registry |
 | Consolidation requests, EIP-7251 | `forks/prague/validators/consolidations.py` | Prague reference registry |
@@ -55,9 +55,9 @@ grouping them does not imply deployment or activation.
 
 Single-file contracts are named modules within their fork/domain. Packages
 remain where multiple implementation files or contract assets belong together
-(deposit ABI and leanXMSS shared types). Later fork registries reuse
+(leanXMSS shared types). Later fork registries reuse
 unchanged specs. Docstrings link to originating EIPs or canonical sources.
-Only validator deposit includes `interface.sol`: it has a genuine selector-based
+Only validator deposit has an adjacent `deposit.sol`: it has a genuine selector-based
 ABI and event. Raw-calldata contracts are described directly by Python schemas
 and wire-format documentation, without fallback-only Solidity interfaces.
 

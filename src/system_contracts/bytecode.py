@@ -15,7 +15,7 @@ CONTRACT_MODULES = {
     "consolidations": (
         "system_contracts.forks.prague.validators.consolidations"
     ),
-    "deposit": "system_contracts.forks.muir_glacier.validators.deposit.spec",
+    "deposit": "system_contracts.forks.muir_glacier.validators.deposit",
     "builder_deposits": "system_contracts.forks.amsterdam.builders.deposits",
     "builder_exits": "system_contracts.forks.amsterdam.builders.exits",
     "factory": "system_contracts.forks.prague.deployment.factory",

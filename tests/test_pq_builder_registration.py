@@ -23,7 +23,7 @@ from system_contracts.bytecode import load_runtime
 from system_contracts.drafts import registration as registration_policy
 from system_contracts.drafts.builders import pq_registration as pq
 from system_contracts.eels import Contract, installed
-from system_contracts.primitives import SYSTEM_ADDRESS
+from system_contracts.utils.helpers import SYSTEM_ADDRESS
 
 from .conftest import CODE, OTHER, USER, new_state
 from .helpers import Call, message_for, word

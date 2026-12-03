@@ -24,8 +24,8 @@ from ethereum_types.bytes import Bytes64
 from ethereum_types.numeric import U256
 
 from ...packed import PackedRecord
-from ...primitives import SYSTEM_ADDRESS, require, word
 from ...types import BlsPubkey, XmssPubkey
+from ...utils.helpers import SYSTEM_ADDRESS, require, word
 from ...utils.queue import enqueue
 from ..leanxmss.spec import verify_leaf_zero as verify_xmss_default
 from ..leanxmss.types import SIGNATURE_LENGTH, XmssSignature, XmssVerifier
