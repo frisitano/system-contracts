@@ -9,6 +9,7 @@ description = "Executable Python reference specifications for Ethereum system co
 readme = "README.md"
 requires-python = ">=3.12,<3.14"
 dependencies = [
+    "eth-abi==6.0.0",
     "ethereum-execution @ git+https://github.com/ethereum/execution-specs.git@8fd0475c91acc1d2ccc5295a5167f6cbc7e9d7ca",
 ]
 
@@ -33,7 +34,7 @@ select = ["E", "F", "I", "UP", "B"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["src"]
+files = ["src", "tests/helpers.py"]
 follow_imports = "silent"
 
 [tool.setuptools.data-files]

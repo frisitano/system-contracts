@@ -2,9 +2,9 @@
 
 The mainnet validator deposit contract at
 `0x00000000219ab540356cBB839Cbe05303d7705Fa` accepts staking deposits and
-maintains a depth-32 append-only Merkle frontier. This Prague module describes
-that already deployed contract. Its historical deployment predates Prague;
-placing it in a fork directory does not imply activation at Prague.
+maintains a depth-32 append-only Merkle frontier. Its single definition lives under
+`forks/muir_glacier/validators/deposit.py`, identifying its deployment era.
+Later fork registries reuse it; EELS frame/state imports remain Prague types.
 
 The readable source is
 [`deposit_contract.sol`](https://github.com/ethereum/solidity-deposit-contract/blob/5bf2741b50c58b844225f89018041c5d54726f8e/deposit_contract.sol).
@@ -27,7 +27,11 @@ by one gwei, and representable as a uint64 amount in gwei. The supplied root
 must equal the SSZ DepositData root. The contract checks byte lengths and the
 root; it does not verify BLS signatures or credential eligibility.
 
-The handler follows the deployed decoder's acceptance of unaligned offsets,
+The handler uses pinned `eth-abi` for tuple decoding and event/count encoding.
+A typed fixed tuple narrows its generic decoding result. `strict=False` relaxes
+byte padding checks, while explicit historical uint64/extent guards reject
+truncated fields and oversized offsets/lengths before decoding. Library errors
+become EELS reverts. Differential tests exercise the deployed decoder's acceptance of unaligned offsets,
 gaps, ignored bytes4 padding and trailing bytes. It checks the complete head,
 64-bit dynamic offset/length bounds and actual byte extents. It does not impose
 canonical ABI layout or require a padded final tail. Unknown selectors and

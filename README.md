@@ -69,6 +69,11 @@ uv run --locked mypy
 `just check` runs the checks. EELS is pinned to
 `8fd0475c91acc1d2ccc5295a5167f6cbc7e9d7ca` in the dependency and lockfile.
 
+Strict mypy covers the source package and shared EELS test helpers. Test
+observations carry explicit output/log/error/gas types; individual test functions
+are not all included in strict type checking. Deposit ABI decoding/encoding uses
+pinned `eth-abi`, retaining Solidity-specific bounds and permissive padding.
+
 ## Execution and assurance
 
 Each `execute(evm: Evm) -> None` sets `evm.output`. Named operations expose

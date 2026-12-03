@@ -13,10 +13,14 @@ already exist in the supplied account storage.
 """
 
 from hashlib import sha256
+from typing import cast
 
+from eth_abi.abi import decode, encode
+from eth_abi.exceptions import DecodingError
 from ethereum.crypto.hash import keccak256
 from ethereum.forks.prague.blocks import Log
 from ethereum.forks.prague.vm import Evm
+from ethereum.forks.prague.vm.exceptions import Revert
 from ethereum.state import Address
 from ethereum_types.bytes import Bytes32
 
@@ -50,24 +54,37 @@ def hash_pair(data: bytes) -> bytes:
 
 
 def encode_bytes(values: tuple[bytes, ...]) -> bytes:
-    """Encode a tuple of ABI dynamic byte strings, including its head."""
-    tail = b""
-    head = b""
-    for value in values:
-        head += word(32 * len(values) + len(tail))
-        tail += word(len(value)) + value + bytes(-len(value) % 32)
-    return head + tail
+    """Encode dynamic byte fields for deposit events and count responses."""
+    return encode(("bytes",) * len(values), values)
 
 
-def _dynamic(data: bytes, index: int) -> bytes:
-    """Decode Solidity 0.6.11 calldata bytes without imposing alignment."""
-    offset = int.from_bytes(data[index * 32 : (index + 1) * 32])
-    require(offset <= 2**64 - 1, "ABI offset too large")
-    require(offset + 32 <= len(data), "ABI length word missing")
-    size = int.from_bytes(data[offset : offset + 32])
-    require(size <= 2**64 - 1, "ABI length too large")
-    require(offset + 32 + size <= len(data), "ABI bytes truncated")
-    return data[offset + 32 : offset + 32 + size]
+def decode_deposit(data: bytes) -> tuple[bytes, bytes, bytes, bytes]:
+    """Decode the selector-free deposit ABI without strict byte padding.
+
+    Solidity 0.6.11 accepts unaligned/overlapping tails and does not require
+    zero-filled bytes padding. Keep those behaviors in the bytecode tests;
+    strict=False relaxes eth-abi's dynamic-bytes padding validation.
+    The constant schema guarantees four bytes values despite the library's
+    generic tuple[Any, ...] annotation. Contract field lengths are checked
+    after decoding, separately from the ABI representation.
+    """
+    # strict=False also permits short byte tails. Solidity does not: retain
+    # its explicit bounds before the generic decoder reads any dynamic field.
+    require(len(data) >= 128, "ABI head truncated")
+    for index in range(3):
+        offset = int.from_bytes(data[index * 32 : (index + 1) * 32])
+        require(offset <= 2**64 - 1, "ABI offset too large")
+        require(offset + 32 <= len(data), "ABI length word missing")
+        size = int.from_bytes(data[offset : offset + 32])
+        require(size <= 2**64 - 1, "ABI length too large")
+        require(offset + 32 + size <= len(data), "ABI bytes truncated")
+    try:
+        values = decode(
+            ("bytes", "bytes", "bytes", "bytes32"), data, strict=False
+        )
+    except DecodingError as error:
+        raise Revert("invalid deposit ABI") from error
+    return cast(tuple[bytes, bytes, bytes, bytes], values)
 
 
 def get_deposit_root(evm: Evm) -> bytes:
@@ -94,8 +111,7 @@ def get_deposit_root(evm: Evm) -> bytes:
 def deposit(evm: Evm) -> bytes:
     """Validate DepositData, emit its event and update the Merkle frontier."""
     data = evm.message.data[4:]
-    require(len(data) >= 128, "ABI head truncated")
-    pubkey, credentials, signature = tuple(_dynamic(data, i) for i in range(3))
+    pubkey, credentials, signature, supplied_root = decode_deposit(data)
     require(len(pubkey) == 48, "invalid pubkey length")
     require(len(credentials) == 32, "invalid withdrawal credentials length")
     require(len(signature) == 96, "invalid signature length")
@@ -127,7 +143,7 @@ def deposit(evm: Evm) -> bytes:
         hash_pair(pubkey_root + credentials)
         + hash_pair(amount_bytes + bytes(24) + signature_root)
     )
-    require(node == data[96:128], "deposit data root mismatch")
+    require(node == supplied_root, "deposit data root mismatch")
     require(count < MAX_DEPOSIT_COUNT, "Merkle tree full")
     # Carry through completed subtrees until the first free frontier branch.
     count += 1

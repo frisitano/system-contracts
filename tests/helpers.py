@@ -5,24 +5,31 @@ These conveniences contain no contract semantics, value transfer or rollback.
 
 from dataclasses import dataclass
 from enum import StrEnum
-from types import SimpleNamespace
 
+from ethereum.exceptions import EthereumException
 from ethereum.forks.prague import vm
-from ethereum.forks.prague.state_tracker import get_storage, set_storage
+from ethereum.forks.prague.blocks import Log
+from ethereum.forks.prague.state_tracker import (
+    TransactionState,
+    get_storage,
+    set_storage,
+)
 from ethereum.forks.prague.vm import interpreter
 from ethereum.forks.prague.vm.exceptions import Revert, WriteInStaticContext
+from ethereum.state import Address
 from ethereum_types.bytes import Bytes32
-from ethereum_types.numeric import U256
+from ethereum_types.numeric import U256, Uint
 
 from system_contracts.eels import Contract, installed
+from system_contracts.runtime import Fork
 
 
 @dataclass(frozen=True)
 class Call:
     """Fixture inputs used to construct an actual EELS Message."""
 
-    address: bytes
-    caller: bytes
+    address: Address
+    caller: Address
     data: bytes = b""
     value: U256 = U256(0)
     block_number: U256 = U256(0)
@@ -37,25 +44,39 @@ class Error(StrEnum):
     STATIC_VIOLATION = "static_violation"
 
 
+@dataclass(frozen=True)
+class Observation:
+    """Typed test observations of an actual EELS message-call result.
+
+    This records results only; it defines no execution or rollback semantics.
+    """
+
+    output: bytes
+    logs: tuple[Log, ...]
+    error: Error | EthereumException | None
+    gas_left: Uint
+    refund_counter: U256
+
+
 class Storage:
     """Set up and inspect storage fixtures using EELS state functions."""
 
-    def __init__(self, state, call):
+    def __init__(self, state: TransactionState, call: Call) -> None:
         self.state = state
         self.address = call.address
 
-    def sload(self, slot):
+    def sload(self, slot: int) -> int:
         return int(get_storage(self.state, self.address, Bytes32(word(slot))))
 
-    def sstore(self, slot, value):
+    def sstore(self, slot: int, value: int) -> None:
         set_storage(self.state, self.address, Bytes32(word(slot)), U256(value))
 
 
-def word(value):
+def word(value: int) -> bytes:
     return (value % (2**256)).to_bytes(32, "big")
 
 
-def execute(state, fork, call):
+def execute(state: TransactionState, fork: Fork, call: Call) -> Observation:
     """Run the selected Python handler through real EELS frame processing."""
     from system_contracts import CONTRACTS, Fork
 
@@ -67,12 +88,12 @@ def execute(state, fork, call):
     selected = {call.address: Contract(handler, CODE[call.address])}
     with installed(fork, contracts=selected, verify=False):
         result = interpreter.process_message_call(message_for(state, call))
-    error = result.error
+    error: Error | EthereumException | None = result.error
     if isinstance(error, Revert):
         error = Error.REVERT
     elif isinstance(error, WriteInStaticContext):
         error = Error.STATIC_VIOLATION
-    return SimpleNamespace(
+    return Observation(
         output=result.return_data,
         logs=result.logs,
         error=error,
@@ -81,7 +102,7 @@ def execute(state, fork, call):
     )
 
 
-def message_for(state, call):
+def message_for(state: TransactionState, call: Call) -> vm.Message:
     from ethereum_types.numeric import U64, Uint
 
     from .conftest import CODE, USER

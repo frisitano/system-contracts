@@ -327,3 +327,19 @@ def test_valid_overlapping_dynamic_inputs():
     # The credentials length word is also the first signature data word.
     data = data[:36] + word(signature_offset + 32) + data[68:]
     assert compare([call(data, VALUE)])[0].error is None
+
+
+def test_declared_signature_length_cannot_exceed_remaining_calldata():
+    # eth-abi strict=False alone would return the available 96 bytes even
+    # though this length word declares 97. Solidity rejects the truncation.
+    data = calldata()
+    offset = 4 + int.from_bytes(data[68:100])
+    data = data[:offset] + word(97) + data[offset + 32 :]
+    assert compare([call(data, VALUE)])[0].error
+
+
+def test_nonzero_dynamic_padding_is_ignored():
+    data = calldata()
+    offset = 4 + int.from_bytes(data[4:36]) + 32 + 48
+    data = data[:offset] + b"x" + data[offset + 1 :]
+    assert compare([call(data, VALUE)])[0].error is None

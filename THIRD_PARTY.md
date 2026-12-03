@@ -24,3 +24,7 @@ Additional fixtures carry separate provenance: `deposit-source.json` pins the
 CC0 Solidity deposit artifact; `builders-sources.json` pins sys-asm bytecode;
 `factory-sources.json` pins CC0 EIP-7997. `bytecode.py` loads the canonical runtime files directly. The wheel installs
 the same files as distribution data; no Python bytecode literals are maintained.
+
+`eth-abi==6.0.0` is an external MIT-licensed dependency for ABI encoding/decoding.
+No eth-abi implementation is vendored; Solidity-specific admission bounds remain
+explicit in the deposit specification.
