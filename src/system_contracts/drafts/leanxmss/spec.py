@@ -4,11 +4,9 @@ A public key contains a 16-byte root and 16-byte hash parameter. Verification
 reconstructs the signature's hash chains and authentication paths, then
 compares the resulting root with the public key. The general verifier accepts
 uint32 leaf indices and returns a boolean. The contract entry point accepts
-a 32-byte key, 32-byte
-message and 2404-byte signature, requires leaf zero, and returns a 32-byte
-value of one on success. The contract reverts on invalid input or signatures.
-Verification
-performs no storage writes.
+a 32-byte key, 32-byte message and 2404-byte signature. It requires leaf zero
+and returns a 32-byte value of one on success. Invalid input or signatures
+cause a revert. Verification performs no storage writes.
 """
 
 from ethereum.crypto.hash import keccak256
