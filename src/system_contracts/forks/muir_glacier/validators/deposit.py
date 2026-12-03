@@ -142,11 +142,12 @@ def deposit(evm: Evm) -> bytes:
     signature: Bytes96 = request.signature
     supplied_root: Bytes32 = request.deposit_data_root
     value_wei: U256 = evm.message.value
-    value: int = int(value_wei)
-    require(value >= 10**18, "deposit value too low")
-    require(value % GWEI == 0, "deposit value not multiple of gwei")
-    amount: int = value // GWEI
-    require(amount < 2**64, "deposit value too high")
+    require(value_wei >= U256(10**18), "deposit value too low")
+    require(
+        value_wei % U256(GWEI) == U256(0), "deposit value not multiple of gwei"
+    )
+    amount: U256 = value_wei // U256(GWEI)
+    require(amount < U256(2**64), "deposit value too high")
     count: U256 = read_storage(evm, COUNT_SLOT)
     amount_gwei: U64 = U64(amount)
     amount_bytes: Bytes8 = amount_gwei.to_le_bytes8()

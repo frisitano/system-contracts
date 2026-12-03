@@ -60,7 +60,7 @@ def dispatch(evm: Evm) -> bytes:
     request: BuilderDepositRequest = decode_request(evm.message.data)
     amount_gwei: U64 = request.amount_gwei
     paid_wei: U256 = evm.message.value
-    stake_wei: U256 = U256(int(amount_gwei) * GWEI)
+    stake_wei: U256 = U256(amount_gwei).wrapping_mul(U256(GWEI))
     require(amount_gwei >= U64(MIN_AMOUNT_GWEI), "deposit below minimum")
     require(paid_wei >= fee_wei, "insufficient request fee")
     require(paid_wei - fee_wei >= stake_wei, "stake underpaid")
