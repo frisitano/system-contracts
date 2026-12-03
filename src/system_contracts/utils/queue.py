@@ -70,7 +70,6 @@ def enqueue(
     slots_per_request: int,
     *,
     caller: bool = True,
-    log_prefix: bytes = b"",
 ) -> None:
     """Count an admission, append its fixed record, publish tail and log."""
     tail: U256 = read_storage(evm, TAIL_SLOT)
@@ -85,10 +84,7 @@ def enqueue(
         evm, slot.wrapping_add(U256(start)), payload, slots_per_request - start
     )
     write_storage(evm, TAIL_SLOT, tail.wrapping_add(U256(1)))
-    emit_log(
-        evm,
-        log_prefix + (bytes(evm.message.caller) if caller else b"") + payload,
-    )
+    emit_log(evm, (bytes(evm.message.caller) if caller else b"") + payload)
 
 
 def dequeue(

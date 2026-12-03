@@ -24,8 +24,7 @@ def unhex(value):
 def split_records(data):
     records = []
     while data:
-        length = 69
-        assert data[0] == pq.XMSS_SCHEME
+        length = 68
         assert len(data) >= length
         records.append(data[:length])
         data = data[length:]
@@ -57,20 +56,20 @@ def test_removed_bls_requests_revert_without_verification_or_writes(body):
 def test_real_xmss_v2_epoch_bound_message_is_forwarded(index):
     state = setup()
     data = request(index)
-    assert len(data) == 2453
+    assert len(data) == 2452
     assert (
         run(state, data, value=1, verify_xmss=pq.verify_xmss_default).error
         is None
     )
     assert run(state, caller=SYSTEM_ADDRESS).return_data == (
-        bytes((pq.XMSS_SCHEME,)) + bytes(USER) + data[1:49]
+        bytes(USER) + data[:48]
     )
 
 
 def test_real_xmss_rejects_changed_epoch_and_legacy_no_epoch_signature():
     state = setup()
     data = bytearray(request())
-    data[1] ^= 1
+    data[0] ^= 1
     before = copy_tx_state(state)
     assert isinstance(
         run(
@@ -92,7 +91,7 @@ def test_real_xmss_rejects_changed_epoch_and_legacy_no_epoch_signature():
     assert isinstance(
         run(
             state,
-            bytes((pq.XMSS_SCHEME,)) + body,
+            body,
             value=1,
             verify_xmss=pq.verify_xmss_default,
         ).error,
@@ -110,11 +109,11 @@ def test_real_xmss_rejects_changed_epoch_and_legacy_no_epoch_signature():
         b"\0" + bytes(111),
         b"\0" + bytes(112),
         b"\0" + bytes(113),
-        b"\1" + bytes(2451),
-        b"\1" + bytes(2453),
+        bytes(2451),
+        bytes(2453),
     ],
 )
-def test_unknown_scheme_or_wrong_exact_length_reverts_atomically(data):
+def test_wrong_exact_length_reverts_atomically(data):
     state = setup()
     before = copy_tx_state(state)
     assert isinstance(run(state, data, value=1).error, Revert)
@@ -128,8 +127,8 @@ def test_xmss_fifo_preserves_source_through_bounded_drains():
         data = request(index % 2)
         caller = USER if index % 2 == 0 else OTHER
         assert run(state, data, caller=caller, value=100).error is None
-        payload = data[1:49]
-        expected.append(data[:1] + bytes(caller) + payload)
+        payload = data[:48]
+        expected.append(bytes(caller) + payload)
     assert run(state, request(1), value=100, block=2).error is None
     first = run(state, caller=SYSTEM_ADDRESS, block=2).return_data
     assert split_records(first) == expected
@@ -139,7 +138,7 @@ def test_xmss_fifo_preserves_source_through_bounded_drains():
     )
     assert split_records(
         run(state, caller=SYSTEM_ADDRESS, block=2).return_data
-    ) == [bytes((pq.XMSS_SCHEME,)) + bytes(USER) + request(1)[1:49]]
+    ) == [bytes(USER) + request(1)[:48]]
     assert load(state, queue.HEAD_SLOT) == load(state, queue.TAIL_SLOT) == 0
 
 
@@ -151,3 +150,22 @@ def test_inhibition_applies_to_xmss():
     assert len(split_records(inhibited.return_data)) == 2
     assert run(state, caller=SYSTEM_ADDRESS).error is None
     assert run(state, request(), value=1).error is None
+
+
+@pytest.mark.parametrize("tag", [0, 1, 255])
+def test_former_tagged_requests_revert_before_verification(tag):
+    state = setup()
+    before = copy_tx_state(state)
+
+    def unexpected_verification(key, message, signature):
+        raise AssertionError("wrong width must fail before crypto")
+
+    result = run(
+        state,
+        bytes((tag,)) + request(),
+        value=1,
+        verify_xmss=unexpected_verification,
+    )
+    assert isinstance(result.error, Revert)
+    assert not result.logs
+    assert state == before

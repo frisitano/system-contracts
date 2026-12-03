@@ -1,6 +1,6 @@
 # Draft: XMSS voluntary-exit transport
 
-`drafts/validators/pq_voluntary_exit/spec.py` accepts only XMSS exits. BLS-tagged requests
+`drafts/validators/pq_voluntary_exit/spec.py` accepts only XMSS exits. Legacy BLS requests
 are rejected before cryptographic verification or state writes. This is a local
 extension of [PR14](https://github.com/ethereum/leanxmss-evm-verifier/pull/14)
 at `593b5927a228ccc59fcdff11a4934e50e52e0afc`, not an activated interface.
@@ -8,14 +8,14 @@ No runtime, address, fork or CL request-type allocation is supplied.
 
 ## Public calldata and output
 
-The request is tag `0x01` (1 byte), earliest-valid epoch (8 LE), validator index
-(8 LE), XMSS public key (32), signature (2404): **2453 bytes** total.
-`XMSSExitRequest` describes the 2452-byte body. Unknown tags, removed tag `0x00`
-and incorrect lengths revert. Empty public input with zero value queries fees.
-There are no ABI selectors, offsets or variable lengths.
+The request is earliest-valid epoch (8 LE), validator index (8 LE), XMSS
+public key (32), signature (2404): **2452 bytes** total. `XMSSExitRequest`
+describes the entire calldata. There is no scheme prefix. Former tagged
+2453-byte calls and incorrect lengths revert before verification. Empty public
+input with zero value queries fees. There are no ABI selectors or offsets.
 
-The verified output is tag `0x01`, caller (20), epoch (8 LE), index (8 LE),
-key (32): **69 bytes**. `XMSSExitRecord` describes its 68-byte body. Admission
+The verified output is caller (20), epoch (8 LE), index (8 LE), key (32):
+**68 bytes**. `XMSSExitRecord` describes the entire output record. Admission
 projects input into output; logs and system drains omit the verified signature.
 These are proposed CL-facing payloads; no Engine API/EIP-7685 envelope or CL
 consumer is implemented. Epoch is earliest-valid CL epoch, not scheduling time;
@@ -59,7 +59,7 @@ and explicit legacy rejection tests.
 The exit now reuses the registration FIFO: slots 0..3 contain excess, count,
 head and tail. Records begin at `4 + 3*i`: one caller word plus two padded
 words of epoch/index/key. There is no stored scheme tag or last-block header;
-the fixed XMSS wire tag is added to logs/output. Shared enqueue/dequeue handle
+there is no scheme prefix in calldata, logs or output. Shared helpers handle
 word packing, counts and cursors. Verification and CL boundaries stay local.
 
 Dynamic pricing includes admissions above target. System calls update excess
@@ -77,13 +77,13 @@ rules. Any prior populated exit queue requires separate migration or fresh
 state, including XMSS-only six-slot queues. No migration or deployed-state
 upgrade is implemented; old storage cannot be interpreted with the new layout.
 
-System output concatenates fixed 69-byte records in FIFO order. The tag is not
-an allocated EIP-7685 prefix. Head/tail reset only when empty; stale words remain.
+System output concatenates fixed 68-byte records in FIFO order. No EIP-7685
+request-type prefix is allocated or implemented here. Head/tail reset only when empty; stale words remain.
 EELS owns value transfer, journals, static-write errors and rollback.
 
 ## Evidence and limits
 
-Tests cover rejection of removed BLS calls, exact widths, XMSS
+Tests cover rejection of removed BLS and former tagged calls, exact widths, XMSS
 v2 epoch/index/key/chain binding, bounded FIFO drains, system-call fee updates, lack of a fixed admission cap, inhibition and
 rollback. Fresh test-key fixtures remain unchanged; pins are recorded in
 `tests/fixtures/xmss_exit_sources.json`. Original PR14 vectors remain only for

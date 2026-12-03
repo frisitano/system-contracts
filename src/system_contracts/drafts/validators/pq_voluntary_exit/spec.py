@@ -30,8 +30,6 @@ EXIT_DOMAIN = bytes(keccak256(b"leanXMSS voluntary exit v2"))
 EXIT_LEAF_INDEX = 1
 INPUT_LENGTH = 48
 REQUEST_LENGTH = INPUT_LENGTH + SIGNATURE_LENGTH
-XMSS_SCHEME = 1
-XMSS_CALLDATA_LENGTH = 1 + REQUEST_LENGTH
 # Four common queue headers; caller plus two words of epoch/index/key.
 SLOTS_PER_REQUEST = U256(3)
 TARGET_REQUESTS_PER_BLOCK = 2
@@ -100,13 +98,7 @@ def add_exit_request(
     fee: U256 = get_fee(evm, TARGET_REQUESTS_PER_BLOCK)
     require(evm.message.value >= fee, "fee")
 
-    # The fixed wire tag is not part of the signed digest.
-    data: bytes = evm.message.data
-    require(bool(data), "missing exit scheme")
-    scheme = U256(data[0])
-    request: bytes = data[1:]
-    require(scheme == U256(XMSS_SCHEME), "unsupported exit scheme")
-    xmss_input = check_signature(request, chain_id, verify_xmss)
+    xmss_input = check_signature(evm.message.data, chain_id, verify_xmss)
     record = XMSSExitRecord(
         evm.message.caller,
         xmss_input.epoch,
@@ -114,14 +106,9 @@ def add_exit_request(
         xmss_input.public_key,
     )
 
-    # Wire tag is not stored: every queued record is an XMSS exit identity.
+    # Every queued record is an XMSS exit identity, without its signature.
     payload: bytes = record.encode(byteorder="little")[20:]
-    enqueue(
-        evm,
-        payload,
-        int(SLOTS_PER_REQUEST),
-        log_prefix=bytes((XMSS_SCHEME,)),
-    )
+    enqueue(evm, payload, int(SLOTS_PER_REQUEST))
     return b""
 
 
@@ -131,11 +118,11 @@ def process_system_call(evm: Evm) -> bytes:
         evm, int(SLOTS_PER_REQUEST), MAX_REQUESTS_PER_BLOCK, INPUT_LENGTH
     )
     finish_block(evm, TARGET_REQUESTS_PER_BLOCK)
-    return b"".join(bytes((XMSS_SCHEME,)) + record for record in records)
+    return b"".join(records)
 
 
 def execute(evm: Evm, verify_xmss: XmssVerifier = verify_xmss_default) -> None:
-    """Dispatch system drain, fee query or tagged exit admission."""
+    """Dispatch system drain, fee query or exit admission."""
     # System processing bypasses public admission and proof verification.
     if evm.message.caller == SYSTEM_ADDRESS:
         evm.output = process_system_call(evm)
