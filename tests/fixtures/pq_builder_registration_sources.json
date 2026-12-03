@@ -1,0 +1,23 @@
+{
+  "repository": "https://github.com/ethereum/sys-asm",
+  "pull_request": 60,
+  "revision": "032311a17d2478576c7711006380c3876cba534d",
+  "sources": [
+    {
+      "path": "src/pq_builder_registrations/main.eas",
+      "sha256": "40d62f9dedb2560e7c223d8775e40188767a51b7a4b9fa730d4ff2fcb96a916c"
+    },
+    {
+      "path": "bytecode/pq_builder_registrations/main.hex",
+      "sha256": "675dfba98f42ff96f674cee4a1fc6b0f80a3f8eae8e092519fa8546c1ac4e981"
+    }
+  ],
+  "runtime_sha256": "1c4bc59845f49bbd4c780df88d2502b5e4d969be34c7e1ba96f93e6a0bfb1679",
+  "eels": {
+    "revision": "dc9cc667f4e23a0bd2d1506175e8c776f81143b4",
+    "path": "packages/testing/src/execution_testing/forks/forks/eips/bogota/contracts/pq_builder_registrations.bin",
+    "matches": true
+  },
+  "proof_vectors": "pq_registration_sources.json / pq_registration_vectors.json; same BLS/XMSS/chain binding",
+  "status": "draft only; no allocation or activation"
+}

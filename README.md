@@ -32,8 +32,9 @@ system-hook activation. The references do not implement full block processing.
 
 The [PQ voluntary-exit draft](docs/drafts/pq-validator-exit.md) and
 [PQ validator preregistration draft](docs/drafts/pq-validator-registration.md)
+and [PQ builder registration draft](docs/drafts/pq-builder-registration.md)
 are opt-in,
-separate from deployed coverage. Both use the tested Python
+separate from deployed coverage. They use the tested Python
 [leanXMSS dependency](docs/drafts/leanxmss.md), with explicit overrides.
 Its separate runtime is an upstream test wrapper, not a deployed contract.
 
@@ -45,8 +46,8 @@ Its source location does not add a complete Muir Glacier EVM execution profile.
 Contract definitions are grouped within each fork by responsibility:
 `validators` (deposits, withdrawals/exits, consolidations), `builders`,
 `history` (beacon roots and execution hashes), and `deployment` (factory).
-Queue helpers stay with their consumers. The proposed PQ exit and preregistration stay separately
-under `drafts/validators`; grouping it does not imply deployment or activation.
+Queue helpers stay with their consumers. Proposed PQ contracts stay under `drafts/validators` or `drafts/builders`;
+grouping them does not imply deployment or activation.
 
 ## Contract packages
 
@@ -59,7 +60,7 @@ and wire-format documentation, without fallback-only Solidity interfaces.
 
 `bytecode.py` loads the eight deployed runtimes with `importlib.resources`,
 identically in a checkout and installed wheel. Constructors are not synthesized.
-Preregistration additionally bundles its pinned experimental runtime; the
+Both registration drafts bundle their pinned experimental runtimes; the
 leanXMSS dependency bundles an upstream leaf-zero-only test wrapper. Neither
 is added to the deployed runtime catalogue or fork registry. The older exit
 draft has no supplied runtime. Provenance remains in `tests/fixtures`.

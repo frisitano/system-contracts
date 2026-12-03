@@ -24,7 +24,7 @@ from ethereum_types.bytes import Bytes32, Bytes48
 from ethereum_types.numeric import U64, U256
 
 from system_contracts import CONTRACTS, Fork
-from system_contracts.drafts.validators.pq_validator_registration import (
+from system_contracts.drafts.validators.pq_registration import (
     spec as pq,
 )
 from system_contracts.eels import Contract, installed
@@ -42,7 +42,7 @@ VECTORS = json.loads(
 ADDRESS = Address(b"\xba" * 20)
 CHAIN_ID = U256(VECTORS["chainId"])
 RUNTIME = bytes.fromhex(
-    files("system_contracts.drafts.validators.pq_validator_registration")
+    files("system_contracts.drafts.validators.pq_registration")
     .joinpath("runtime.hex")
     .read_text()
 )

@@ -37,6 +37,10 @@ Preregistration now follows MIT-licensed sys-asm PR60 at
 at `dc9cc667f4e23a0bd2d1506175e8c776f81143b4`. Its older proof-vector witness
 remains separately pinned in `pq_registration_sources.json`.
 
+Builder PQ registration follows the same sys-asm/EELS revisions, with exact
+source/runtime hashes in `pq_builder_registration_sources.json`. It reuses
+the separately attributed BLS/XMSS proof tuples.
+
 The Python leanXMSS translation follows the MIT-marked LeanXmssReference.sol
 from ethereum/leanxmss-evm-verifier at
 `cf5af0a662371f748bee3e9d3111ff7c406b4219`. Its runtime is that repository's

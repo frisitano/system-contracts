@@ -25,9 +25,7 @@ def test_pq_exit_has_no_fabricated_runtime():
 
 
 def test_preregistration_runtime_matches_upstream_resource():
-    resource = files(
-        "system_contracts.drafts.validators.pq_validator_registration"
-    )
+    resource = files("system_contracts.drafts.validators.pq_registration")
     assert resource.joinpath("spec.py").is_file()
     assert (
         len(bytes.fromhex(resource.joinpath("runtime.hex").read_text()))
