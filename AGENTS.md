@@ -6,8 +6,8 @@ readability and explicit state transitions over performance or abstractions.
 - Use uv and the committed lock; `just check` or the README commands validate.
 - Keep source lines at 79 columns; run ruff format/check and strict mypy.
 - Keep contract behavior versioned by fork; never silently change an old fork.
-- Share helpers within a fork. Copy unchanged handlers explicitly when starting
-  another fork so historical specifications remain independently inspectable.
+- Define each contract once under its deployment-era fork. Later registries
+  reuse that definition; add another version only when contract behavior changes.
 - Use the pinned execution-specs types and state implementation, not parallel
   account/storage models. Keep the semantic/gas boundary explicit.
 - Update interface documentation and differential vectors with behavior changes.

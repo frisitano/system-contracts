@@ -20,14 +20,9 @@ from ethereum.forks.prague.vm.precompiled_contracts.mapping import (
 from ethereum.state import Address
 
 from .bytecode import CODE
-from .forks.prague import (
-    beacon_roots,
-    consolidations,
-    deposit,
-    factory,
-    history,
-    withdrawals,
-)
+from .forks.cancun import beacon_roots
+from .forks.muir_glacier import deposit
+from .forks.prague import consolidations, factory, history, withdrawals
 from .runtime import Fork, Handler
 
 

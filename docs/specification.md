@@ -6,8 +6,9 @@ state are the actual pinned Prague EELS objects. There is no parallel Context,
 Call or Result abstraction. Imports identify the interpreter/type version used;
 a module's rules do not constitute an entire fork transition.
 
-`runtime.py` only declares reference registries. Cancun and Prague contain
-explicit copies of unchanged deposit/beacon rules. Builders are separately
+`runtime.py` only declares reference registries. Each contract has one definition
+under its deployment-era fork. Cancun and Prague reuse the original beacon and
+deposit handlers; a new definition is needed only when behavior changes. Builders are separately
 opt-in references; their presence never adds privileged calls to Prague.
 Account code, deposit-constructor zero hashes and queue inhibitor initialization
 must be supplied from the intended deployment state.

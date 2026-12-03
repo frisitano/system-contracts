@@ -15,8 +15,8 @@ contract interfaces, not JSON-RPC methods or a new wire ABI.
 
 | Contract | Reference | Routing |
 | --- | --- | --- |
-| Beacon roots, EIP-4788 | `forks/cancun/beacon_roots.py`, Prague copy | Cancun/Prague reference registry |
-| Validator deposit | `forks/cancun/deposit.py`, Prague copy | Cancun/Prague reference registry |
+| Beacon roots, EIP-4788 | `forks/cancun/beacon_roots.py` | Cancun/Prague reference registry |
+| Validator deposit | `forks/muir_glacier/deposit.py` | Cancun/Prague reference registry |
 | History, EIP-2935 | `forks/prague/history.py` | Prague reference registry |
 | Withdrawal requests, EIP-7002 | `forks/prague/withdrawals.py` | Prague reference registry |
 | Consolidation requests, EIP-7251 | `forks/prague/consolidations.py` | Prague reference registry |
@@ -33,6 +33,11 @@ system-hook activation. The references do not implement full block processing.
 The [PQ voluntary-exit draft](docs/drafts/pq-validator-exit.md) is opt-in,
 separate from deployed coverage, with a mandatory external XMSS verifier.
 No cryptographic verification implementation is supplied.
+
+Unchanged contracts have one definition under their deployment-era fork; later
+registries reuse it. Validator deposit was deployed during Muir Glacier on
+14 October 2020 ([Ethereum timeline](https://ethereum.org/ethereum-forks/#staking-deposit-contract-deployed)).
+Its source location does not add a complete Muir Glacier EVM execution profile.
 
 ## Bytecode
 

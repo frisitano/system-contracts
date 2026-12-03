@@ -24,7 +24,8 @@ from system_contracts.eels import (
     installed,
 )
 from system_contracts.forks.amsterdam import builder_deposits, builder_exits
-from system_contracts.forks.prague import deposit, factory
+from system_contracts.forks.muir_glacier import deposit
+from system_contracts.forks.prague import factory
 from system_contracts.primitives import write_storage
 from system_contracts.runtime import BUILDER_REFERENCES
 

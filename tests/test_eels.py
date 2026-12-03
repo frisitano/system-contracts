@@ -13,12 +13,8 @@ from ethereum_types.numeric import U256, Uint
 
 from system_contracts import SYSTEM_ADDRESS, Fork
 from system_contracts.eels import CANONICAL, Contract, installed
-from system_contracts.forks.prague import (
-    beacon_roots,
-    consolidations,
-    history,
-    withdrawals,
-)
+from system_contracts.forks.cancun import beacon_roots
+from system_contracts.forks.prague import consolidations, history, withdrawals
 
 from .conftest import CODE, OTHER, USER, new_state
 from .helpers import Call, message_for

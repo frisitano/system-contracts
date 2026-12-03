@@ -14,7 +14,7 @@ from ethereum.state import EMPTY_CODE_HASH, Account
 from ethereum_types.numeric import U256, Uint
 
 from system_contracts import CONTRACTS, Fork
-from system_contracts.forks.prague import deposit
+from system_contracts.forks.muir_glacier import deposit
 
 from .conftest import CODE, USER, new_state
 from .evm import run_bytecode

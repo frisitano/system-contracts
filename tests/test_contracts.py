@@ -7,12 +7,8 @@ from ethereum.forks.prague.state_tracker import copy_tx_state
 from ethereum_types.numeric import U256
 
 from system_contracts import CONTRACTS, SYSTEM_ADDRESS, Fork
-from system_contracts.forks.prague import (
-    beacon_roots,
-    consolidations,
-    history,
-    withdrawals,
-)
+from system_contracts.forks.cancun import beacon_roots
+from system_contracts.forks.prague import consolidations, history, withdrawals
 from system_contracts.forks.prague.queue import INHIBITOR
 
 from .conftest import OTHER, USER, new_state

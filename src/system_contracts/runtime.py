@@ -7,15 +7,9 @@ from ethereum.forks.prague.vm import Evm
 from ethereum.state import Address
 
 from .forks.amsterdam import builder_deposits, builder_exits
-from .forks.cancun import beacon_roots as cancun_beacon_roots
-from .forks.cancun import deposit as cancun_deposit
-from .forks.prague import (
-    beacon_roots,
-    consolidations,
-    deposit,
-    history,
-    withdrawals,
-)
+from .forks.cancun import beacon_roots
+from .forks.muir_glacier import deposit
+from .forks.prague import consolidations, history, withdrawals
 
 Handler = Callable[[Evm], None]
 
@@ -29,8 +23,8 @@ class Fork(StrEnum):
 
 CONTRACTS: dict[Fork, dict[Address, Handler]] = {
     Fork.CANCUN: {
-        cancun_beacon_roots.ADDRESS: cancun_beacon_roots.execute,
-        cancun_deposit.ADDRESS: cancun_deposit.execute,
+        beacon_roots.ADDRESS: beacon_roots.execute,
+        deposit.ADDRESS: deposit.execute,
     },
     Fork.PRAGUE: {
         beacon_roots.ADDRESS: beacon_roots.execute,
