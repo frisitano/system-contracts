@@ -6,7 +6,7 @@ a whole number of gwei and representable as uint64 gwei. The contract checks
 field lengths and the supplied root, emits the deposit fields and assigned
 index, and appends the deposit to the Merkle tree. Read functions return the
 deposit root and count, and report interface support. Consensus processing
-validates the BLS signature and validator eligibility.
+checks new-validator signatures and applies validator and top-up rules.
 """
 
 from dataclasses import dataclass

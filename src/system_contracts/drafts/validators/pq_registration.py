@@ -6,7 +6,8 @@ The proof must use leaf zero and bind the chain ID, BLS key and XMSS key.
 After proof and fee validation, the queue stores the caller, BLS key and all
 64 PQ bytes, omitting the proof. A system call returns up to 1024 records and
 updates the fee state. Empty public calldata queries the fee. Consensus
-processing authorizes the caller using the validator's withdrawal credentials.
+processing authorizes the caller using the validator's execution withdrawal
+address.
 """
 
 from dataclasses import dataclass
