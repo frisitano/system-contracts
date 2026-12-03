@@ -59,8 +59,8 @@ explicit big/little byte order; addresses and other byte fields are unchanged.
 
 Request fields and caller-prefixed output fields are separate schemas where
 needed. Builder deposit and withdrawal calldata use big-endian amounts; queue
-output uses little-endian amounts. The PQ draft preserves its existing big-endian
-index and treats its fixed-size proof as opaque bytes. ABI and SSZ are distinct
+output uses little-endian amounts. The dual-exit draft uses little-endian epoch
+and index fields and treats its fixed-size proof as opaque bytes. ABI and SSZ are distinct
 formats; this helper neither decodes ABI offsets nor computes SSZ roots.
 
 Malformed packet lengths raise EELS Revert. Unsupported field types, non-init
@@ -72,12 +72,12 @@ CL authorization, gas equivalence or protocol activation.
 
 ## Colocated contract artifacts
 
-Each deployed contract package holds its Python spec, descriptive Solidity
-interface and pinned runtime. The resource loader uses importlib.resources;
+Each deployed contract package holds its Python spec and pinned runtime. The resource loader uses importlib.resources;
 source and installed wheels use the same files, without root-data fallbacks.
 Small __init__ files avoid importing specs during resource lookup. Shared queue
-helpers stay at domain level. EIP/source links appear at the top of spec.py.
-Draft PQ has no fabricated runtime; its spec/interface are labelled experimental.
+mechanics live at package root; fork-specific fee policies remain local.
+EIP/source links appear at the top of spec.py. Drafts are labelled experimental;
+only supplied upstream runtimes are included, with no fabricated exit runtime.
 
 Only validator deposit has a Solidity interface, reflecting its genuine named
 ABI. Raw contracts have no selector-bearing interface; Python records and
