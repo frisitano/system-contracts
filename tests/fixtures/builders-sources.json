@@ -1,0 +1,18 @@
+{
+  "builder_deposits": {
+    "source": "https://raw.githubusercontent.com/ethereum/sys-asm/83f9801245ff56878a450b5625801101b9a225a1/bytecode/builder_deposits/main.hex",
+    "sha256": "2c49dcf745b1304f3dac0ea7487eae6d8fd07812ada980d542f79e8e5e53eb8d",
+    "runtime_keccak256": "0x1dd29c1e0dbc3ab670d229dbd3438003ec9015c1df9058beeb64ff301b60b98d",
+    "mainnet_block": 26548293,
+    "mainnet_block_hash": "0x376856ace2b6ebb7055cab2dace6d1c50af61e59929e72e4792f5950dee5cbd8",
+    "address": "0x0000BFF46984E3725691FA540A8C7589300D8282"
+  },
+  "builder_exits": {
+    "source": "https://raw.githubusercontent.com/ethereum/sys-asm/83f9801245ff56878a450b5625801101b9a225a1/bytecode/builder_exits/main.hex",
+    "sha256": "c889ed88730d157d192aae28c2dee61324d0df3bd01ff0078386808b4adb27aa",
+    "runtime_keccak256": "0x90a0b24eb190d6c50f00f6f751dc4c2778658abf3631aceb80586c43f8bd9f2f",
+    "mainnet_block": 26548293,
+    "mainnet_block_hash": "0x376856ace2b6ebb7055cab2dace6d1c50af61e59929e72e4792f5950dee5cbd8",
+    "address": "0x000064D678505AD48F8CCB093BC65613800E8282"
+  }
+}
