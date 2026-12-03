@@ -1,6 +1,5 @@
 """Transport verified XMSS voluntary exits through a draft EL queue.
 
-XMSS basis: https://github.com/ethereum/leanxmss-evm-verifier/pull/14
 Pin: ethereum/leanxmss-evm-verifier@593b5927a228ccc59fcdff11a4934e50e52e0afc.
 
 The epoch-bearing v2 digest and registration-style FIFO are a local extension,
