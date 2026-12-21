@@ -16,7 +16,7 @@ from typing import NamedTuple, cast
 from eth_abi.abi import decode, encode
 from eth_abi.exceptions import DecodingError
 from ethereum.crypto.hash import keccak256
-from ethereum.forks.prague.blocks import Log
+from ethereum.forks.prague.blocks import Log  # pyright: ignore[reportAny]
 from ethereum.forks.prague.vm import Evm
 from ethereum.forks.prague.vm.exceptions import Revert
 from ethereum.state import Address
@@ -227,10 +227,10 @@ def decode_deposit(data: bytes) -> ValidatorDepositRequestInput:
     require(len(data) >= 128, "ABI head truncated")
     for index in range(3):
         offset: int = int.from_bytes(data[index * 32 : (index + 1) * 32])
-        require(offset <= 2**64 - 1, "ABI offset too large")
+        require(offset <= (1 << 64) - 1, "ABI offset too large")
         require(offset + 32 <= len(data), "ABI length word missing")
         size: int = int.from_bytes(data[offset : offset + 32])
-        require(size <= 2**64 - 1, "ABI length too large")
+        require(size <= (1 << 64) - 1, "ABI length too large")
         require(offset + 32 + size <= len(data), "ABI bytes truncated")
 
     # Decode representation separately from the contract's field-size rules.

@@ -10,8 +10,8 @@ execution frames, state and rollback.
 - **Validators:** deposits, withdrawal requests and consolidations.
 - **Builders:** deposits and exit requests.
 - **Deployment:** deterministic CREATE2 factory.
-- **Drafts:** validator and builder PQ registration, XMSS voluntary exits and
-  leanXMSS verification.
+- **Drafts:** PQ validator deposits and top-ups, validator and builder PQ
+  registration, XMSS voluntary exits and leanXMSS verification.
 
 Builder references and draft contracts are opt-in. Fork namespaces organize
 specifications; they do not activate protocol rules.
@@ -53,29 +53,56 @@ Pinned bytecode and source hashes are in `tests/fixtures`.
 
 ## leanXMSS parameters
 
-The pinned verifier uses 16-byte (128-bit) internal hash outputs: the first
-16 bytes of Keccak-256. Its public key is 32 bytes (root16 + public parameter16),
-and its signature is 2404 bytes (leaf index4 + two 1200-byte layers). Hash
-inputs include a public parameter and a 16-byte domain address separating
-layers, positions and hash operations; this is not an Ethereum address.
-These are encoding parameters, not a claim of 128-bit post-quantum security.
-See the pinned [Solidity reference](https://github.com/ethereum/leanxmss-evm-verifier/blob/cf5af0a662371f748bee3e9d3111ff7c406b4219/contracts/test/helpers/LeanXmssReference.sol)
-and [source manifest](tests/fixtures/leanxmss_sources.json).
+The [current verifier spec](src/system_contracts/drafts/leanxmss/spec.py)
+matches [ethereum/lean-xmss at 6816394](https://github.com/ethereum/lean-xmss/tree/681639474482cf4128fc6699243ff5d56a82d11b).
+It uses one 32-level tree with 20-byte nodes, a 40-byte public key and
+message, and a 2,264-byte signature including the little-endian leaf index.
+The standalone verifier accepts the upstream Solidity ABI.
+
+## Draft EIP-8483 registrations
+
+The builder and validator drafts follow the 40-byte leanXMSS format in
+[EIPs PR #12927](https://github.com/ethereum/EIPs/pull/12927) at `93d91e2`
+and the
+queue bytecode in [sys-asm PR #62](https://github.com/ethereum/sys-asm/pull/62)
+at `bc5fa02`. The shared proof-of-possession message is a 32-byte
+chain-and-key digest followed by eight zero bytes. A proof may use any leaf.
+Both roles charge a fixed 0.0005 ETH and omit the proof from the output.
+
+| Path | Calldata | Dequeued record |
+| --- | ---: | ---: |
+| Builder registration | 2,352 bytes | 108 bytes |
+| Validator registration | 2,394 bytes | 150 bytes |
+| Validator consolidation | 128 bytes | 150 bytes |
+
+Validator records carry 80 bytes of PQ material and a two-byte little-endian
+sweep threshold. Consolidations carry a zero marker and a target BLS key in
+the same record and have a zero sweep threshold.
+
+## Draft PQ validator deposits
+
+The [deposit draft](src/system_contracts/drafts/validators/pq_deposit.py)
+separates initial deposits from signatureless top-ups. Initial deposits
+reserve a public key and bind its credential settings; top-ups require an
+occupied key. System calls seed migrated keys before public admission opens.
+Both public paths retain the exact declared principal and emit tagged request
+logs, sharing a limit of 64 requests per block. EL block processing must
+forward those logs in receipt order and reset the counter at block end.
+
+The deposit tests exercise semantic behavior through EELS, including value
+transfer and rollback. No matching deposit runtime, bytecode differential
+coverage, complete gas model or Engine/CL integration is supplied.
 
 ## Draft voluntary exits
 
-The exit draft follows the [PQ consensus request shape and reserved-leaf
-policy](https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md#voluntaryexitrequest):
-2436-byte calldata (key32 + signature2404) produces a 32-byte key-only request.
-Any previously unused leaf below 32,768 may authorize an exit. A leaf already
-used for another message, including registration, must never be reused.
+The exit draft retains the reserved-leaf policy and uses the current
+leanXMSS verifier. Public calldata contains a 40-byte key and a 2,264-byte
+signature. The contract emits and dequeues a 40-byte key-only record.
+An unused leaf below 32,768 may authorize an exit. The local chain-bound
+exit digest is padded with eight zero bytes for the verifier.
 
-The chain-bound v1 signing digest and queue pricing/limits are local EL draft
-choices; the linked CL document does not specify them. It also delegates the
-cryptographic primitive, so matching key/signature widths does not establish
-construction equivalence with this pinned verifier. This change requires fresh
-queue state or a separately specified migration from the earlier exit layout.
-No matching runtime or Engine/CL integration is supplied.
+These registration and exit encodings describe local drafts. They require
+matching consensus request schemas and fresh queue state for integration.
 
 ## License
 

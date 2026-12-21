@@ -11,10 +11,11 @@ Explicit canonical-code and original-target guards constrain interception;
 this serial process-global research scope installs no production client rules.
 """
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from threading import Lock, get_ident
+from typing import cast
 
 from ethereum.forks.prague import vm
 from ethereum.forks.prague.state_tracker import (
@@ -26,7 +27,7 @@ from ethereum.forks.prague.state_tracker import (
 from ethereum.forks.prague.vm import interpreter
 from ethereum.forks.prague.vm.exceptions import OutOfGasError
 from ethereum.forks.prague.vm.precompiled_contracts.mapping import (
-    PRE_COMPILED_CONTRACTS,
+    PRE_COMPILED_CONTRACTS as EELS_PRECOMPILES,  # pyright: ignore[reportUnknownVariableType]
 )
 from ethereum.state import Address
 
@@ -47,15 +48,17 @@ class Contract:
     code: bytes
 
 
+# EELS leaves the callback signature unspecified on the shared mapping.
+PRE_COMPILED_CONTRACTS = cast(dict[Address, Handler], EELS_PRECOMPILES)
+
 CANONICAL = {
-    module.ADDRESS: Contract(module.execute, CODE[name])
-    for name, module in (
-        ("beacon_roots", beacon_roots),
-        ("deposit", deposit),
-        ("history", history),
-        ("withdrawals", withdrawals),
-        ("consolidations", consolidations),
-    )
+    beacon_roots.ADDRESS: Contract(beacon_roots.execute, CODE["beacon_roots"]),
+    deposit.ADDRESS: Contract(deposit.execute, CODE["deposit"]),
+    history.ADDRESS: Contract(history.execute, CODE["history"]),
+    withdrawals.ADDRESS: Contract(withdrawals.execute, CODE["withdrawals"]),
+    consolidations.ADDRESS: Contract(
+        consolidations.execute, CODE["consolidations"]
+    ),
 }
 INFRASTRUCTURE = {factory.ADDRESS: Contract(factory.execute, factory.RUNTIME)}
 _LOCK = Lock()
@@ -67,7 +70,7 @@ def installed(
     contracts: Mapping[Address, Contract] | None = None,
     *,
     verify: bool = True,
-) -> Iterator[None]:
+) -> Generator[None]:
     """Dispatch actual EELS frames to Python executors in a serial scope.
 
     EELS constructs frames and owns value transfer, exceptions and rollback.
@@ -99,13 +102,15 @@ def installed(
         try:
             return original(message)
         finally:
-            PRE_COMPILED_CONTRACTS.pop(address, None)
+            _ = PRE_COMPILED_CONTRACTS.pop(address, None)
 
     def process(message: vm.Message) -> vm.Evm:
         if get_ident() != owner:
             raise RuntimeError("concurrent EELS execution during bridge scope")
         address = message.code_address
-        contract = selected.get(address) if address is not None else None
+        if address is None:
+            return original(message)
+        contract = selected.get(address)
         if (
             contract is None
             or message.disable_precompiles
@@ -116,7 +121,10 @@ def installed(
         state = message.tx_env.state
         if (
             message.code != contract.code
-            or get_code(state, get_account(state, address).code_hash)
+            or get_code(
+                state,
+                get_account(state, address).code_hash,  # pyright: ignore[reportAny]
+            )
             != contract.code
         ):
             raise ValueError("refusing noncanonical runtime code")

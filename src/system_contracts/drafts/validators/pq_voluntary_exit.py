@@ -8,27 +8,31 @@ queries the fee. Consensus processing resolves the key to a validator and
 checks its activity, exit status, tenure and pending withdrawals.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from ethereum.crypto.hash import keccak256
 from ethereum.forks.prague.vm import Evm
-from ethereum_types.bytes import Bytes4, Bytes32
-from ethereum_types.numeric import U256
+from ethereum_types.numeric import U32, U256
 
 from ...packed import PackedRecord
-from ...types import XmssPubkey
 from ...utils.fees import finish_block, get_fee
 from ...utils.helpers import SYSTEM_ADDRESS, require, word
 from ...utils.queue import dequeue, enqueue
-from ..leanxmss.spec import verify as verify_xmss_default
-from ..leanxmss.types import SIGNATURE_LENGTH, XmssSignature, XmssVerifier
+from ..leanxmss.spec import (
+    XmssMessage,
+    XmssPubkey,
+    XmssSignature,
+)
+
+ExitVerifier = Callable[[XmssPubkey, XmssMessage, XmssSignature], bool]
 
 EXIT_DOMAIN = bytes(keccak256(b"leanXMSS voluntary exit v1"))
 XMSS_RESERVED_LEAVES = 2**15
-INPUT_LENGTH = 32
-REQUEST_LENGTH = INPUT_LENGTH + SIGNATURE_LENGTH
-# Four common queue headers; one public-key word per queued request.
-SLOTS_PER_REQUEST = U256(1)
+INPUT_LENGTH = XmssPubkey.byte_length()
+REQUEST_LENGTH = INPUT_LENGTH + XmssSignature.byte_length()
+# Four common queue headers; two public-key words per queued request.
+SLOTS_PER_REQUEST = U256(2)
 TARGET_REQUESTS_PER_BLOCK = 2
 MAX_REQUESTS_PER_BLOCK = 16
 
@@ -48,7 +52,7 @@ class VoluntaryExitRequest(PackedRecord):
     public_key: XmssPubkey
 
 
-def execute(evm: Evm, verify_xmss: XmssVerifier = verify_xmss_default) -> None:
+def execute(evm: Evm, verify_xmss: ExitVerifier = XmssPubkey.verify) -> None:
     """Dispatch system drain, fee query or exit admission."""
     # System processing bypasses public admission and proof verification.
     if evm.message.caller == SYSTEM_ADDRESS:
@@ -69,7 +73,7 @@ def execute(evm: Evm, verify_xmss: XmssVerifier = verify_xmss_default) -> None:
 
 
 def add_exit_request(
-    evm: Evm, chain_id: U256, verify_xmss: XmssVerifier
+    evm: Evm, chain_id: U256, verify_xmss: ExitVerifier
 ) -> bytes:
     """Queue an EL-verified XMSS exit identity."""
     fee: U256 = get_fee(evm, TARGET_REQUESTS_PER_BLOCK)
@@ -101,30 +105,34 @@ def process_system_call(evm: Evm) -> bytes:
     return b"".join(records)
 
 
-def exit_message(chain_id: U256, validator_input: bytes) -> Bytes32:
-    """Hash local v1 domain, chain word and XMSS public key."""
-    require(len(validator_input) == INPUT_LENGTH, "input must be 32 bytes")
-    return Bytes32(keccak256(EXIT_DOMAIN + word(chain_id) + validator_input))
+def exit_message(chain_id: U256, public_key: XmssPubkey) -> XmssMessage:
+    """Hash the draft v1 domain, chain and key, then pad to 40 bytes."""
+    return XmssMessage(
+        keccak256(
+            EXIT_DOMAIN
+            + word(chain_id)
+            + public_key.encode(byteorder="little")
+        )
+        + bytes(8)
+    )
 
 
 def check_signature(
-    request: bytes, chain_id: U256, verify_xmss: XmssVerifier
+    request: bytes, chain_id: U256, verify_xmss: ExitVerifier
 ) -> VoluntaryExitRequestInput:
     """Verify an XMSS input before projecting its fields into an output."""
     decoded: VoluntaryExitRequestInput = VoluntaryExitRequestInput.decode(
         request, byteorder="little"
     )
 
-    # Proof length is established by the record before reading its leaf index.
-    signature: bytes = decoded.signature
-    leaf_index: U256 = U256.from_le_bytes(Bytes4(signature[:4]))
     require(
-        leaf_index < U256(XMSS_RESERVED_LEAVES),
+        decoded.signature.leaf_index < U32(XMSS_RESERVED_LEAVES),
         "exit signature must use a reserved leaf",
     )
 
-    # Bind the proof to the request identity and this execution chain.
-    public_key: XmssPubkey = decoded.public_key
-    message: Bytes32 = exit_message(chain_id, bytes(public_key))
-    require(verify_xmss(public_key, message, signature), "invalid XMSS exit")
+    message = exit_message(chain_id, decoded.public_key)
+    require(
+        verify_xmss(decoded.public_key, message, decoded.signature),
+        "invalid XMSS exit",
+    )
     return decoded

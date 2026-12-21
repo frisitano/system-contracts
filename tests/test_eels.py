@@ -200,7 +200,7 @@ def test_builtin_override_is_rejected():
     identity = Address((4).to_bytes(20, "big"))
     with (
         pytest.raises(ValueError),
-        installed(Fork.PRAGUE, {identity: Contract(lambda ctx: b"", b"")}),
+        installed(Fork.PRAGUE, {identity: Contract(lambda ctx: None, b"")}),
     ):
         pass
 

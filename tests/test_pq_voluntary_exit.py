@@ -1,8 +1,4 @@
-"""Check the draft's encoding and state rules with a fixture-only verifier.
-
-The callback below recognizes exact Rust-generated fixture tuples. It is NOT an
-XMSS implementation, and these tests establish no cryptographic correctness.
-"""
+"""Check draft exit state rules and exercise real proof verification."""
 
 import json
 from dataclasses import replace
@@ -59,9 +55,9 @@ def request(index=0):
 def fixture_verifier(key, message, signature):
     """Recognize only exact fixture tuples, never accept arbitrary proofs."""
     return any(
-        key == decode_hex(v["xmssPubkey"])
+        key.encode(byteorder="big") == decode_hex(v["xmssPubkey"])
         and message == decode_hex(v["message"])
-        and signature == decode_hex(v["signature"])
+        and signature.encode() == decode_hex(v["signature"])
         for v in VECTORS["exits"]
     )
 
@@ -83,7 +79,9 @@ def invoke(state, call, *, chain_id=CHAIN_ID, verify_xmss=fixture_verifier):
         return interpreter.process_message_call(message)
 
 
-def run(state, data=b"", caller=USER, value=0, block=1, **kwargs):
+def run(
+    state, data=b"", caller=USER, value: int | U256 = 0, block=1, **kwargs
+):
     call = Call(
         ADDRESS, caller, data, value=U256(value), block_number=U256(block)
     )
@@ -99,13 +97,18 @@ def store(state, slot, value):
 
 
 @pytest.mark.parametrize("index", [0, 1])
-def test_message_matches_rust_generated_vector(index):
+def test_message_matches_upstream_reference_vector(index):
     assert pq.EXIT_DOMAIN == decode_hex(VECTORS["exitDomain"])
-    assert pq.exit_message(CHAIN_ID, request(index)[:32]) == decode_hex(
+    decoded = pq.VoluntaryExitRequestInput.decode(
+        request(index), byteorder="little"
+    )
+    assert pq.exit_message(CHAIN_ID, decoded.public_key) == decode_hex(
         VECTORS["exits"][index]["message"]
     )
     assert (
-        int.from_bytes(request(index)[32:36], "little")
+        int.from_bytes(
+            request(index)[pq.INPUT_LENGTH : pq.INPUT_LENGTH + 4], "little"
+        )
         == VECTORS["exits"][index]["leafIndex"]
     )
 
@@ -115,20 +118,28 @@ def test_admission_layout_log_relay_and_replay():
     data = request()
     result = run(state, data, value=1)
     assert result.error is None
-    assert result.logs[0].data == data[:32]
-    assert len(result.logs[0].data) == 32
+    assert result.logs[0].data == data[: pq.INPUT_LENGTH]
+    assert len(result.logs[0].data) == pq.INPUT_LENGTH
     assert load(state, 1) == 1 and load(state, 3) == 1
-    assert word(load(state, 4)) == data[:32]
+    assert (
+        word(load(state, 4)) + word(load(state, 5))[:8]
+        == data[: pq.INPUT_LENGTH]
+    )
     # Relay/replay is allowed; CL key and eligibility checks are separate.
     assert run(state, data, caller=OTHER, value=1).error is None
     drained = run(state, caller=SYSTEM_ADDRESS)
-    assert drained.return_data == data[:32] + data[:32]
-    assert len(drained.return_data) == 64
+    assert (
+        drained.return_data
+        == data[: pq.INPUT_LENGTH] + data[: pq.INPUT_LENGTH]
+    )
+    assert len(drained.return_data) == 2 * pq.INPUT_LENGTH
     assert load(state, 2) == 0 and load(state, 3) == 0
     assert load(state, 4) != 0  # Draining preserves stale record slots.
 
 
-@pytest.mark.parametrize("size", [0, 1, 2435, 2437])
+@pytest.mark.parametrize(
+    "size", [0, 1, pq.REQUEST_LENGTH - 1, pq.REQUEST_LENGTH + 1]
+)
 def test_bad_request_lengths(size):
     state = setup()
     before = copy_tx_state(state)
@@ -143,7 +154,7 @@ def test_bad_request_lengths(size):
 def test_wrong_leaf_or_binding_reverts_atomically(field):
     state = setup()
     data = bytearray(request())
-    offset = {"leaf": 32, "key": 0, "signature": 108}[field]
+    offset = {"leaf": pq.INPUT_LENGTH, "key": 0, "signature": 108}[field]
     data[offset] ^= 1
     before = copy_tx_state(state)
     assert isinstance(run(state, bytes(data), value=2).error, Revert)
@@ -171,7 +182,7 @@ def test_inhibit_drain_reenable_and_fee_decay():
         fees.fake_exponential(fees.counted_excess(U256(0), U256(16), 2))
     )
     output = run(state, b"disable", caller=SYSTEM_ADDRESS)
-    assert len(output.return_data) == 16 * 32
+    assert len(output.return_data) == 16 * pq.INPUT_LENGTH
     assert load(state, 0) == fees.INHIBITOR
     assert isinstance(run(state).error, Revert)
     assert run(state, caller=SYSTEM_ADDRESS).error is None
@@ -260,11 +271,12 @@ def test_fifo_drains_at_most_16_and_retains_remaining_request():
         assert run(state, first, value=100, block=1).error is None
     assert run(state, second, caller=OTHER, value=100, block=1).error is None
     drained = run(state, caller=SYSTEM_ADDRESS, block=2)
-    assert drained.return_data == (first[:32]) * 16
+    assert drained.return_data == (first[: pq.INPUT_LENGTH]) * 16
     assert load(state, queue.HEAD_SLOT) == 16
     assert load(state, queue.TAIL_SLOT) == 17
     assert (
-        run(state, caller=SYSTEM_ADDRESS, block=2).return_data == (second[:32])
+        run(state, caller=SYSTEM_ADDRESS, block=2).return_data
+        == (second[: pq.INPUT_LENGTH])
     )
     assert load(state, queue.HEAD_SLOT) == load(state, queue.TAIL_SLOT) == 0
 
@@ -272,7 +284,9 @@ def test_fifo_drains_at_most_16_and_retains_remaining_request():
 def test_leaf_rejected_before_verifier_even_if_callback_accepts():
     state = setup()
     bad_leaf = bytearray(request())
-    bad_leaf[32:36] = (pq.XMSS_RESERVED_LEAVES).to_bytes(4, "little")
+    bad_leaf[pq.INPUT_LENGTH : pq.INPUT_LENGTH + 4] = (
+        pq.XMSS_RESERVED_LEAVES
+    ).to_bytes(4, "little")
 
     def unexpected_verification(key, message, signature):
         raise AssertionError("leaf admission check must precede verifier")
@@ -298,7 +312,7 @@ def test_default_python_dependency_verifies_generated_reserved_leaf_exit():
     ):
         result = interpreter.process_message_call(message)
     assert result.error is None
-    assert result.logs[0].data == request()[:32]
+    assert result.logs[0].data == request()[: pq.INPUT_LENGTH]
 
 
 def test_shared_enqueue_and_drain_are_used():

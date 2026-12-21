@@ -51,5 +51,21 @@ follow_imports = "silent"
 useLibraryCodeForTypes = true
 reportMissingTypeStubs = false
 
+# Pytest fixtures and intentionally dynamic test inputs need fewer diagnostics.
+# Keep argument, assignment, and control-flow checks enabled in tests.
+[[tool.basedpyright.executionEnvironments]]
+root = "tests"
+reportAny = false
+reportUnknownArgumentType = false
+reportUnknownMemberType = false
+reportUnknownParameterType = false
+reportUnknownVariableType = false
+reportMissingParameterType = false
+reportUnusedCallResult = false
+reportUnusedParameter = false
+reportPrivateLocalImportUsage = false
+reportUnannotatedClassAttribute = false
+reportUnusedVariable = false
+
 [tool.setuptools.data-files]
 "share/system-contracts/bytecode" = ["tests/fixtures/bytecode/*.hex"]
