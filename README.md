@@ -10,8 +10,8 @@ execution frames, state and rollback.
 - **Validators:** deposits, withdrawal requests and consolidations.
 - **Builders:** deposits and exit requests.
 - **Deployment:** deterministic CREATE2 factory.
-- **Drafts:** validator and builder PQ registration, XMSS voluntary exits and
-  leanXMSS verification.
+- **Drafts:** PQ validator deposits and top-ups, validator and builder PQ
+  registration, XMSS voluntary exits and leanXMSS verification.
 
 Builder references and draft contracts are opt-in. Fork namespaces organize
 specifications; they do not activate protocol rules.
@@ -78,6 +78,20 @@ Both roles charge a fixed 0.0005 ETH and omit the proof from the output.
 Validator records carry 80 bytes of PQ material and a two-byte little-endian
 sweep threshold. Consolidations carry a zero marker and a target BLS key in
 the same record and have a zero sweep threshold.
+
+## Draft PQ validator deposits
+
+The [deposit draft](src/system_contracts/drafts/validators/pq_deposit.py)
+separates initial deposits from signatureless top-ups. Initial deposits
+reserve a public key and bind its credential settings; top-ups require an
+occupied key. System calls seed migrated keys before public admission opens.
+Both public paths retain the exact declared principal and emit tagged request
+logs, sharing a limit of 64 requests per block. EL block processing must
+forward those logs in receipt order and reset the counter at block end.
+
+The deposit tests exercise semantic behavior through EELS, including value
+transfer and rollback. No matching deposit runtime, bytecode differential
+coverage, complete gas model or Engine/CL integration is supplied.
 
 ## Draft voluntary exits
 

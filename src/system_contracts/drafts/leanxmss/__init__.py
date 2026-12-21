@@ -1,1 +1,1 @@
-"""Pinned leanXMSS specification and upstream leaf-zero test runtime."""
+"""Pinned leanXMSS specification and upstream verifier runtime."""
