@@ -7,6 +7,7 @@ import pytest
 from ethereum.forks.prague.state_tracker import copy_tx_state
 from ethereum.forks.prague.vm.exceptions import Revert
 
+from system_contracts.drafts.leanxmss import spec
 from system_contracts.drafts.validators import pq_voluntary_exit as pq
 from system_contracts.utils import queue
 from system_contracts.utils.helpers import SYSTEM_ADDRESS
@@ -22,7 +23,7 @@ def unhex(value):
 def split_records(data):
     records = []
     while data:
-        length = 32
+        length = pq.INPUT_LENGTH
         assert len(data) >= length
         records.append(data[:length])
         data = data[length:]
@@ -54,12 +55,15 @@ def test_removed_bls_requests_revert_without_verification_or_writes(body):
 def test_real_xmss_v1_key_bound_message_is_forwarded(index):
     state = setup()
     data = request(index)
-    assert len(data) == 2436
+    assert len(data) == pq.REQUEST_LENGTH
     assert (
-        run(state, data, value=1, verify_xmss=pq.verify_xmss_default).error
+        run(state, data, value=1, verify_xmss=spec.XmssPubkey.verify).error
         is None
     )
-    assert run(state, caller=SYSTEM_ADDRESS).return_data == (data[:32])
+    assert (
+        run(state, caller=SYSTEM_ADDRESS).return_data
+        == (data[: pq.INPUT_LENGTH])
+    )
 
 
 def test_real_xmss_rejects_changed_key_and_former_epoch_input():
@@ -69,7 +73,7 @@ def test_real_xmss_rejects_changed_key_and_former_epoch_input():
     before = copy_tx_state(state)
     assert isinstance(
         run(
-            state, bytes(data), value=1, verify_xmss=pq.verify_xmss_default
+            state, bytes(data), value=1, verify_xmss=spec.XmssPubkey.verify
         ).error,
         Revert,
     )
@@ -98,8 +102,8 @@ def test_real_xmss_rejects_changed_key_and_former_epoch_input():
         b"\0" + bytes(111),
         b"\0" + bytes(112),
         b"\0" + bytes(113),
-        bytes(2435),
-        bytes(2437),
+        bytes(pq.REQUEST_LENGTH - 1),
+        bytes(pq.REQUEST_LENGTH + 1),
     ],
 )
 def test_wrong_exact_length_reverts_atomically(data):
@@ -116,7 +120,7 @@ def test_xmss_fifo_forwards_only_keys_through_bounded_drains():
         data = request(index % 2)
         caller = USER if index % 2 == 0 else OTHER
         assert run(state, data, caller=caller, value=100).error is None
-        payload = data[:32]
+        payload = data[: pq.INPUT_LENGTH]
         expected.append(payload)
     assert run(state, request(1), value=100, block=2).error is None
     first = run(state, caller=SYSTEM_ADDRESS, block=2).return_data
@@ -127,7 +131,7 @@ def test_xmss_fifo_forwards_only_keys_through_bounded_drains():
     )
     assert split_records(
         run(state, caller=SYSTEM_ADDRESS, block=2).return_data
-    ) == [request(1)[:32]]
+    ) == [request(1)[: pq.INPUT_LENGTH]]
     assert load(state, queue.HEAD_SLOT) == load(state, queue.TAIL_SLOT) == 0
 
 
@@ -168,10 +172,12 @@ def test_signature_is_bound_to_v1_domain():
     data = request()
     decoded = pq.VoluntaryExitRequestInput.decode(data, byteorder="little")
     previous_domain_message = keccak256(
-        keccak256(b"leanXMSS voluntary exit v2") + word(CHAIN_ID) + data[:32]
-    )
-    assert not pq.verify_xmss_default(
-        decoded.public_key, previous_domain_message, decoded.signature
+        keccak256(b"leanXMSS voluntary exit v2")
+        + word(CHAIN_ID)
+        + data[: pq.INPUT_LENGTH]
+    ) + bytes(8)
+    assert not decoded.public_key.verify(
+        spec.XmssMessage(previous_domain_message), decoded.signature
     )
 
 
@@ -180,11 +186,14 @@ def test_real_signatures_at_reserved_leaf_boundaries(index):
     state = setup()
     assert (
         run(
-            state, request(index), value=1, verify_xmss=pq.verify_xmss_default
+            state, request(index), value=1, verify_xmss=spec.XmssPubkey.verify
         ).error
         is None
     )
-    assert run(state, caller=SYSTEM_ADDRESS).return_data == request(index)[:32]
+    assert (
+        run(state, caller=SYSTEM_ADDRESS).return_data
+        == request(index)[: pq.INPUT_LENGTH]
+    )
 
 
 def test_cryptographically_valid_nonreserved_leaf_is_rejected_before_crypto():
@@ -192,8 +201,7 @@ def test_cryptographically_valid_nonreserved_leaf_is_rejected_before_crypto():
     decoded = pq.VoluntaryExitRequestInput.decode(data, byteorder="little")
     from .test_pq_voluntary_exit import CHAIN_ID
 
-    assert pq.verify_xmss_default(
-        decoded.public_key,
+    assert decoded.public_key.verify(
         pq.exit_message(CHAIN_ID, decoded.public_key),
         decoded.signature,
     )

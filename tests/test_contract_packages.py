@@ -34,4 +34,4 @@ def test_preregistration_runtime_matches_upstream_resource():
 
     assert pq_registration.__file__ is not None
     assert Path(pq_registration.__file__).name == "pq_registration.py"
-    assert len(load_runtime("pq_validator_registration")) == 1629
+    assert len(load_runtime("pq_validator_registration")) == 562

@@ -1,0 +1,293 @@
+"""Exercise the PQ deposit draft through the EELS call boundary."""
+
+import json
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+from ethereum.forks.prague.state_tracker import (
+    copy_tx_state,
+    get_account,
+    get_storage,
+    set_account,
+    set_account_balance,
+    set_storage,
+)
+from ethereum.forks.prague.vm import interpreter
+from ethereum.forks.prague.vm.exceptions import Revert
+from ethereum.state import EMPTY_CODE_HASH, Account, Address
+from ethereum_types.bytes import Bytes32
+from ethereum_types.numeric import U64, U256, Uint
+
+from system_contracts import Fork
+from system_contracts.drafts.leanxmss.spec import XmssPubkey, XmssSignature
+from system_contracts.drafts.validators import pq_deposit as pq
+from system_contracts.eels import Contract, installed
+from system_contracts.utils.helpers import SYSTEM_ADDRESS
+
+from .conftest import CODE, OTHER, USER, new_state
+from .helpers import Call, message_for
+
+VECTOR = json.loads(
+    (Path(__file__).parent / "fixtures/pq_deposit_vector.json").read_text()
+)
+ADDRESS = Address(bytes.fromhex(VECTOR["contract_address"]))
+CHAIN_ID = U64(VECTOR["chain_id"])
+PRINCIPAL = U256(10**9)
+ZERO_VALUE = U256(0)
+REQUEST = pq.DepositInput(
+    XmssPubkey.decode(bytes.fromhex(VECTOR["public_key"]), byteorder="little"),
+    pq.VrfMaterial(bytes.fromhex(VECTOR["vrf_material"])),
+    Bytes32(bytes.fromhex(VECTOR["withdrawal_credential"])),
+    U64(VECTOR["sweep_threshold_gwei"]),
+    U64(1),
+    XmssSignature.decode(bytes.fromhex(VECTOR["signature"])),
+)
+
+
+@pytest.fixture
+def deposit_state(monkeypatch):
+    monkeypatch.setitem(CODE, ADDRESS, b"")
+    state = new_state()
+    set_account(state, ADDRESS, Account(Uint(1), ZERO_VALUE, EMPTY_CODE_HASH))
+    set_storage(
+        state, ADDRESS, pq.INHIBITOR_SLOT.to_be_bytes32(), pq.INHIBITOR
+    )
+    return state
+
+
+def call(state, data=b"", *, caller=USER, value=ZERO_VALUE, block=1):
+    message = message_for(
+        state,
+        Call(ADDRESS, caller, data, value=value, block_number=U256(block)),
+    )
+    message.block_env.chain_id = CHAIN_ID
+    with installed(
+        Fork.PRAGUE, {ADDRESS: Contract(pq.execute, b"")}, verify=False
+    ):
+        return interpreter.process_message_call(message)
+
+
+def deposit_data(request=REQUEST):
+    return pq.DEPOSIT + request.encode(byteorder="little")
+
+
+def top_up_data(key):
+    return pq.TOP_UP + pq.TopUpInput(key, U64(1)).encode(byteorder="little")
+
+
+def test_deposit_locks_value_and_duplicate_reverts_before_verification(
+    deposit_state, monkeypatch
+):
+    state = deposit_state
+    set_account_balance(state, ADDRESS, U256(123))
+    before = copy_tx_state(state)
+    assert isinstance(
+        call(state, deposit_data(), value=PRINCIPAL).error, Revert
+    )
+    assert state == before
+    assert call(state, caller=SYSTEM_ADDRESS).error is None
+
+    result = call(state, deposit_data(), caller=OTHER, value=PRINCIPAL)
+    assert result.error is None
+    record = pq.DepositRequest(
+        REQUEST.public_key,
+        REQUEST.vrf_material,
+        REQUEST.withdrawal_credential,
+        REQUEST.sweep_threshold_gwei,
+        U64(1),
+    )
+    expected = pq.DEPOSIT + record.encode(byteorder="little")
+    assert result.logs[0].data == expected
+    slot = pq.occupancy_slot(REQUEST.public_key).to_be_bytes32()
+    assert get_storage(state, ADDRESS, slot) == U256(1)
+    assert get_account(state, ADDRESS).balance == U256(123) + PRINCIPAL
+    assert get_account(state, OTHER).balance == U256(10**18) - PRINCIPAL
+
+    def unexpected_verification(*args):
+        pytest.fail("duplicate admission reached signature verification")
+
+    monkeypatch.setattr(XmssPubkey, "verify", unexpected_verification)
+    before = copy_tx_state(state)
+    duplicate = call(state, deposit_data(), value=PRINCIPAL)
+    assert isinstance(duplicate.error, Revert) and state == before
+    assert not duplicate.logs
+
+
+def test_system_seeding_marks_only_keys_and_closes_at_activation(
+    deposit_state,
+):
+    state = deposit_state
+    key = REQUEST.public_key
+    unseeded = XmssPubkey(key.parameter, key.root)
+    seed_payload = key.encode(byteorder="little")
+    before = copy_tx_state(state)
+    assert isinstance(call(state, pq.SEED + seed_payload).error, Revert)
+    assert isinstance(call(state).error, Revert)
+    assert isinstance(
+        call(
+            state, pq.SEED + seed_payload + b"\0", caller=SYSTEM_ADDRESS
+        ).error,
+        Revert,
+    )
+    assert state == before
+    assert (
+        call(state, pq.SEED + seed_payload * 2, caller=SYSTEM_ADDRESS).error
+        is None
+    )
+    slot = pq.occupancy_slot(key).to_be_bytes32()
+    assert get_storage(state, ADDRESS, slot) == U256(1)
+    assert (
+        get_storage(state, ADDRESS, pq.INHIBITOR_SLOT.to_be_bytes32())
+        == pq.INHIBITOR
+    )
+    assert call(state, caller=SYSTEM_ADDRESS).error is None
+    assert get_storage(
+        state, ADDRESS, pq.INHIBITOR_SLOT.to_be_bytes32()
+    ) == U256(0)
+    assert isinstance(
+        call(state, pq.SEED + seed_payload, caller=SYSTEM_ADDRESS).error,
+        Revert,
+    )
+    assert isinstance(
+        call(state, deposit_data(), value=PRINCIPAL).error, Revert
+    )
+    assert isinstance(
+        call(state, top_up_data(unseeded), value=PRINCIPAL).error, Revert
+    )
+    assert call(state, top_up_data(key), value=PRINCIPAL).error is None
+
+
+def test_signature_and_invalid_principal_leave_key_unoccupied(deposit_state):
+    state = deposit_state
+    assert call(state, caller=SYSTEM_ADDRESS).error is None
+    before = copy_tx_state(state)
+    wrong_threshold = replace(REQUEST, sweep_threshold_gwei=U64(1))
+    unsigned_credential_change = replace(
+        REQUEST, withdrawal_credential=Bytes32(bytes(32))
+    )
+    for request, value in (
+        (wrong_threshold, PRINCIPAL),
+        (unsigned_credential_change, PRINCIPAL),
+        (replace(REQUEST, amount_gwei=U64(0)), ZERO_VALUE),
+        (replace(REQUEST, amount_gwei=U64(2)), PRINCIPAL),
+        (REQUEST, ZERO_VALUE),
+        (REQUEST, PRINCIPAL + U256(1)),
+    ):
+        assert isinstance(
+            call(state, deposit_data(request), value=value).error, Revert
+        )
+        assert state == before
+    assert (
+        get_storage(
+            state,
+            ADDRESS,
+            pq.occupancy_slot(REQUEST.public_key).to_be_bytes32(),
+        )
+        == ZERO_VALUE
+    )
+
+
+def test_requests_share_a_block_cap_without_queue_storage(
+    deposit_state,
+):
+    state = deposit_state
+    assert call(state, caller=SYSTEM_ADDRESS).error is None
+    initial = call(state, deposit_data(), value=PRINCIPAL)
+    assert initial.error is None
+    assert len(initial.logs) == 1
+    assert initial.logs[0].address == ADDRESS
+    assert initial.logs[0].data[:1] == pq.DEPOSIT
+
+    stored = dict(copy_tx_state(state).storage_writes[ADDRESS])
+    count_slot = pq.BLOCK_REQUEST_COUNT_SLOT.to_be_bytes32()
+    data = top_up_data(REQUEST.public_key)
+    top_up = pq.TOP_UP + pq.TopUpRequest(REQUEST.public_key, U64(1)).encode(
+        byteorder="little"
+    )
+    for _ in range(pq.MAX_REQUESTS_PER_BLOCK - 1):
+        result = call(state, data, value=PRINCIPAL)
+        assert result.error is None
+        assert len(result.logs) == 1
+        assert result.logs[0].address == ADDRESS
+        assert result.logs[0].data == top_up
+
+    before = copy_tx_state(state)
+    excess = call(state, data, value=PRINCIPAL)
+    assert isinstance(excess.error, Revert)
+    assert not excess.logs and state == before
+    stored[count_slot] = U256(pq.MAX_REQUESTS_PER_BLOCK)
+    assert state.storage_writes[ADDRESS] == stored
+    assert get_account(state, ADDRESS).balance == (
+        PRINCIPAL * U256(pq.MAX_REQUESTS_PER_BLOCK)
+    )
+
+    end_of_block = call(state, caller=SYSTEM_ADDRESS)
+    assert end_of_block.error is None
+    assert not end_of_block.logs and end_of_block.return_data == b""
+    assert get_storage(state, ADDRESS, count_slot) == ZERO_VALUE
+
+    next_block = call(state, data, value=PRINCIPAL, block=2)
+    assert next_block.error is None and next_block.logs[0].data == top_up
+    stored[count_slot] = U256(1)
+    assert state.storage_writes[ADDRESS] == stored
+
+
+def test_log_failure_rolls_back_reservation_and_payment(
+    deposit_state, monkeypatch
+):
+    state = deposit_state
+    assert call(state, caller=SYSTEM_ADDRESS).error is None
+    before = copy_tx_state(state)
+
+    def fail_log(*args):
+        raise Revert("forced log failure")
+
+    monkeypatch.setattr(pq, "emit_log", fail_log)
+    assert isinstance(
+        call(state, deposit_data(), value=PRINCIPAL).error, Revert
+    )
+    assert state == before
+
+
+def test_deposit_forwards_opaque_signed_credential(deposit_state, monkeypatch):
+    state = deposit_state
+    assert call(state, caller=SYSTEM_ADDRESS).error is None
+    credential = Bytes32(b"\x7f" * 32)
+    request = replace(REQUEST, withdrawal_credential=credential)
+    expected_message = pq.deposit_message(
+        U256(CHAIN_ID),
+        ADDRESS,
+        request.public_key,
+        request.vrf_material,
+        credential,
+        request.sweep_threshold_gwei,
+    )
+
+    def verify(key, message, signature):
+        assert key == request.public_key
+        assert message == expected_message
+        assert signature == request.signature
+        return True
+
+    monkeypatch.setattr(XmssPubkey, "verify", verify)
+    result = call(state, deposit_data(request), value=PRINCIPAL)
+    assert result.error is None
+    record = pq.DepositRequest.decode(
+        result.logs[0].data[1:], byteorder="little"
+    )
+    assert record.withdrawal_credential == credential
+
+
+def test_funder_can_choose_deposit_amount(deposit_state):
+    state = deposit_state
+    assert call(state, caller=SYSTEM_ADDRESS).error is None
+    request = replace(REQUEST, amount_gwei=U64(2))
+    value = PRINCIPAL * U256(2)
+    result = call(state, deposit_data(request), caller=OTHER, value=value)
+    assert result.error is None
+    record = pq.DepositRequest.decode(
+        result.logs[0].data[1:], byteorder="little"
+    )
+    assert record.amount_gwei == U64(2)
+    assert get_account(state, OTHER).balance == U256(10**18) - value

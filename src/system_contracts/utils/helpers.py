@@ -11,7 +11,7 @@ normalize unbounded integers or assign a native gas schedule.
 Canonical bytecode remains the reference for exact opcode execution behavior.
 """
 
-from ethereum.forks.prague.blocks import Log
+from ethereum.forks.prague.blocks import Log  # pyright: ignore[reportAny]
 from ethereum.forks.prague.state_tracker import get_storage, set_storage
 from ethereum.forks.prague.vm import Evm
 from ethereum.forks.prague.vm.exceptions import Revert, WriteInStaticContext

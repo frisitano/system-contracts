@@ -1,41 +1,26 @@
 {
-  "implementation": {
-    "repository": "https://github.com/ethereum/sys-asm",
-    "pull_request": 60,
-    "revision": "032311a17d2478576c7711006380c3876cba534d",
-    "sources": [
-      {
-        "path": "src/pq_validator_registrations/main.eas",
-        "sha256": "292acca4c76a859f8c9f3bc9330b4a94d44e78ec03ffb13fb460fa2a17d7f04a"
-      },
-      {
-        "path": "src/common/leanxmss.eas",
-        "sha256": "11e6b2eca65dcf90961379bfc112d9675f69ade974c3095406f6fad230dca5ff"
-      },
-      {
-        "path": "bytecode/pq_validator_registrations/main.hex",
-        "sha256": "b16197c6eb39202f5be17aa639b9bc9f3ba16ea79284d54519d0869269a38554"
-      }
-    ]
-  },
-  "integration": {
-    "repository": "https://github.com/ethereum/execution-specs",
-    "pull_request": 4084,
-    "revision": "dc9cc667f4e23a0bd2d1506175e8c776f81143b4",
-    "runtime_sha256": "97ea550972a387fdebe1267137505eddc8078f61d225edf9567a2fd1cbb0336b",
-    "runtime_path": "packages/testing/src/execution_testing/forks/forks/eips/bogota/contracts/pq_validator_registrations.bin",
-    "matches_sysasm_runtime": true
-  },
-  "proof_vectors": {
-    "repository": "https://github.com/ethereum/leanxmss-evm-verifier",
-    "revision": "593b5927a228ccc59fcdff11a4934e50e52e0afc",
-    "path": "contracts/test/vectors/leanxmss_pop.json",
-    "sha256": "206dade23e6f4fb3e8a6f6a096b2dd83d1290967e3ff80b278316bf5e004ad5e"
-  },
-  "eip_text": {
-    "repository": "https://github.com/ethereum/EIPs",
-    "revision": "d62cd56be2b898ec187d4d215d20c07b052a78bb",
-    "note": "Older rules differ: do not equate this text snapshot with current sys-asm/EELS implementation."
-  },
-  "classification": "draft runtime, not mainnet deployment; selected differential tests are not universal equivalence proof"
+  "repository": "https://github.com/ethereum/sys-asm",
+  "pull_request": 62,
+  "revision": "bc5fa024efe8aa08387923604ddd988ad457782d",
+  "sources": [
+    {
+      "path": "src/pq_validator_registrations/main.eas",
+      "sha256": "13c663bbe91a76ade5827c3d20befbb1426fa5a415e57e88f5f16398446e413a"
+    },
+    {
+      "path": "src/common/pq_pop.eas",
+      "sha256": "6164808c24ec11374b40da1567f26e81705364ea9be46738ced598a0171522aa"
+    },
+    {
+      "path": "bytecode/pq_validator_registrations/main.hex",
+      "sha256": "4a97a5364fdd20d9e6ef04f857da500e367fa119e752dbc023e8480858c2c461"
+    },
+    {
+      "path": "vendor/lean-xmss/COMMIT",
+      "sha256": "73e10f99460fd2b0956c945546abaf3d52ceecd779457fb3262a99d4c30d0e5d"
+    }
+  ],
+  "runtime_sha256": "a529f4ff9d3eaf06d3d3ede0e166412449e228cb7492cc458d1eb3e377ad9d71",
+  "proof_vectors": "pq_registration_vectors.json",
+  "status": "devnet draft fixture"
 }

@@ -7,9 +7,12 @@ import pytest
 from ethereum.forks.prague.vm.exceptions import Revert
 from ethereum.state import Address
 from ethereum_types.bytes import Bytes32, Bytes48, Bytes96
-from ethereum_types.numeric import U64, U256
+from ethereum_types.numeric import U16, U64, U256
 
-from system_contracts.drafts.leanxmss.types import XmssSignature
+from system_contracts.drafts.leanxmss.spec import (
+    XmssPubkey,
+    XmssSignature,
+)
 from system_contracts.drafts.validators.pq_voluntary_exit import (
     VoluntaryExitRequest,
     VoluntaryExitRequestInput,
@@ -86,8 +89,8 @@ def test_withdrawal_output_adds_caller_and_changes_only_amount_order() -> None:
         (ValidatorWithdrawalRequest, 76),
         (ValidatorConsolidationRequestInput, 96),
         (ValidatorConsolidationRequest, 116),
-        (VoluntaryExitRequestInput, 2436),
-        (VoluntaryExitRequest, 32),
+        (VoluntaryExitRequestInput, 2304),
+        (VoluntaryExitRequest, 40),
     ],
 )
 def test_exact_lengths(record: type[PackedRecord], size: int) -> None:
@@ -110,9 +113,14 @@ def test_maximum_word_roundtrip(byteorder: ByteOrder) -> None:
     assert WordRecord.decode(b"\xff" * 32, byteorder=byteorder) == record
 
 
+def object_value(value: object) -> object:
+    """Pass malformed values through to runtime validation tests."""
+    return value
+
+
 def test_runtime_construction_rejects_untyped_values() -> None:
     with pytest.raises(TypeError):
-        WordRecord(cast(U256, 1))
+        WordRecord(cast(U256, object_value(1)))
     with pytest.raises(TypeError):
         BuilderExitRequestInput(cast(Bytes48, bytes(48)))
 
@@ -135,18 +143,23 @@ def test_unsupported_schema_is_a_programming_error() -> None:
 
 def test_invalid_byte_order_is_a_programming_error() -> None:
     with pytest.raises(ValueError):
-        WordRecord.decode(bytes(32), byteorder=cast(ByteOrder, "middle"))
+        WordRecord.decode(
+            bytes(32), byteorder=cast(ByteOrder, object_value("middle"))
+        )
     with pytest.raises(ValueError):
-        WordRecord(U256(0)).encode(byteorder=cast(ByteOrder, "middle"))
+        WordRecord(U256(0)).encode(
+            byteorder=cast(ByteOrder, object_value("middle"))
+        )
 
 
 def test_exit_inputs_and_cl_records_have_distinct_fields() -> None:
-    key = Bytes32(b"k" * 32)
-    proof = XmssSignature(bytes(2404))
+    key = XmssPubkey.decode(b"k" * 40, byteorder="big")
+    proof_bytes = b"\x04\x03\x02\x01" + bytes(2260)
+    proof = XmssSignature.decode(proof_bytes)
     xmss_input = VoluntaryExitRequestInput(key, proof)
     xmss_output = VoluntaryExitRequest(xmss_input.public_key)
-    assert xmss_input.byte_length() == 2436
-    assert xmss_output.byte_length() == 32
+    assert xmss_input.byte_length() == 2304
+    assert xmss_output.byte_length() == 40
     assert "signature" not in {
         field.name for field in fields(VoluntaryExitRequest)
     }
@@ -162,40 +175,69 @@ def test_exit_inputs_and_cl_records_have_distinct_fields() -> None:
 
 
 def test_registration_input_output_projection() -> None:
-    from ethereum_types.bytes import Bytes64
-
     from system_contracts.drafts.builders.pq_registration import (
         BuilderRegistrationRequest,
         BuilderRegistrationRequestInput,
     )
     from system_contracts.drafts.validators.pq_registration import (
+        ValidatorPqData,
+        ValidatorPqExtension,
         ValidatorRegistrationRequest,
         ValidatorRegistrationRequestInput,
     )
 
     source = Address(b"a" * 20)
     key = Bytes48(b"k" * 48)
-    pq = Bytes64(bytes(range(64)))
-    proof = XmssSignature(bytes(2404))
-    validator_input = ValidatorRegistrationRequestInput(key, pq, proof)
-    validator_output = ValidatorRegistrationRequest(
-        source, validator_input.validator_pubkey, validator_input.pq_data
+    pq = ValidatorPqData(bytes(range(80)))
+    threshold = U16(0x1234)
+    proof_bytes = b"\x04\x03\x02\x01" + bytes(2260)
+    proof = XmssSignature.decode(proof_bytes)
+    validator_input = ValidatorRegistrationRequestInput(
+        key,
+        XmssPubkey.decode(pq[:40], byteorder="big"),
+        ValidatorPqExtension(pq[40:]),
+        threshold,
+        proof,
     )
-    assert validator_input.byte_length() == 2516
-    assert validator_output.byte_length() == 132
-    assert validator_output.encode(byteorder="big") == source + key + pq
+    validator_output = ValidatorRegistrationRequest(
+        source,
+        validator_input.validator_pubkey,
+        pq,
+        threshold,
+    )
+    assert validator_input.byte_length() == 2394
+    assert validator_output.byte_length() == 150
+    assert (
+        validator_output.encode(byteorder="little")
+        == source + key + pq + b"\x34\x12"
+    )
     assert "signature" not in {
         item.name for item in fields(ValidatorRegistrationRequest)
     }
     builder_input = BuilderRegistrationRequestInput(
-        key, Bytes32(pq[:32]), proof
+        key, validator_input.public_key, proof
     )
     builder_output = BuilderRegistrationRequest(
         source, builder_input.builder_pubkey, builder_input.pq_data
     )
-    assert builder_input.byte_length() == 2484
-    assert builder_output.byte_length() == 100
-    assert builder_output.encode(byteorder="big") == source + key + pq[:32]
+    builder_wire = key + pq[:40] + proof_bytes
+    assert builder_input.encode(byteorder="big") == builder_wire
+    assert (
+        BuilderRegistrationRequestInput.decode(builder_wire, byteorder="big")
+        == builder_input
+    )
+    assert builder_input.signature.leaf_index == 0x01020304
+    validator_wire = key + pq + b"\x34\x12" + proof_bytes
+    assert validator_input.encode(byteorder="little") == validator_wire
+    assert (
+        ValidatorRegistrationRequestInput.decode(
+            validator_wire, byteorder="little"
+        )
+        == validator_input
+    )
+    assert builder_input.byte_length() == 2352
+    assert builder_output.byte_length() == 108
+    assert builder_output.encode(byteorder="big") == source + key + pq[:40]
     assert "signature" not in {
         item.name for item in fields(BuilderRegistrationRequest)
     }

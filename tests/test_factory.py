@@ -85,6 +85,7 @@ def compare(calls, monkeypatch, gas=30_000_000, prepare=None):
     if prepare is not None:
         prepare(oracle)
         prepare(actual)
+    result = None
     for call in calls:
         expected = run_factory(oracle, call, gas)
         with monkeypatch.context() as patch:
@@ -107,6 +108,7 @@ def compare(calls, monkeypatch, gas=30_000_000, prepare=None):
             "created_accounts",
         ):
             assert getattr(actual, name) == getattr(oracle, name)
+    assert result is not None, "expected at least one factory call"
     return result, actual
 
 

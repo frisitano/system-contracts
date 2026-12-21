@@ -29,6 +29,7 @@ RUNTIME_FILES = {
         "pq_validator_registration",
         "pq_builder_registration",
         "leanxmss",
+        "leanxmss_current",
     )
 }
 
