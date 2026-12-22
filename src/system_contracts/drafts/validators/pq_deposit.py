@@ -28,6 +28,7 @@ from typing import ClassVar
 from ethereum.crypto.hash import keccak256
 from ethereum.forks.prague.state_tracker import get_account, get_code
 from ethereum.forks.prague.vm import Evm
+from ethereum.forks.prague.vm.exceptions import Revert
 from ethereum.forks.prague.vm.instructions.system import (
     GenericCall,
     generic_call,
@@ -140,15 +141,14 @@ def execute(evm: Evm, *, registry_address: Address) -> None:
             registry_address,
             PreregisterInput.decode(payload, byteorder="little"),
         )
-    else:
-        require(
-            selector == FINALIZE_PREREGISTRATION, "unknown public selector"
-        )
+    elif selector == FINALIZE_PREREGISTRATION:
         finalize_preregistration(
             evm,
             registry_address,
             FinalizePreregistrationInput.decode(payload, byteorder="little"),
         )
+    else:
+        raise Revert("unknown public selector")
 
 
 def deposit(
