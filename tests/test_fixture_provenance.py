@@ -26,3 +26,15 @@ def test_pq_registration_runtimes_match_recorded_hashes():
         source = json.loads((directory / manifest).read_text())
         bytecode = load_runtime(name)
         assert hashlib.sha256(bytecode).hexdigest() == source["runtime_sha256"]
+
+
+def test_pq_registry_bytecode_matches_recorded_sources():
+    manifest = ROOT / "tests/fixtures/pq_registry_sources.json"
+    for name, source in json.loads(manifest.read_text())["contracts"].items():
+        source_bytes = (ROOT / source["source"]).read_bytes()
+        assert (
+            hashlib.sha256(source_bytes).hexdigest() == source["source_sha256"]
+        )
+        assert (
+            hashlib.sha256(load_runtime(name)).hexdigest() == source["sha256"]
+        )

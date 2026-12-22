@@ -82,16 +82,52 @@ the same record and have a zero sweep threshold.
 ## Draft PQ validator deposits
 
 The [deposit draft](src/system_contracts/drafts/validators/pq_deposit.py)
-separates initial deposits from signatureless top-ups. Initial deposits
-reserve a public key and bind its credential settings; top-ups require an
-occupied key. System calls seed migrated keys before public admission opens.
-Both public paths retain the exact declared principal and emit tagged request
-logs, sharing a limit of 64 requests per block. EL block processing must
-forward those logs in receipt order and reset the counter at block end.
+separates initial deposits from signatureless top-ups and uses a configured
+registry address. Before enabling deposits, the system caller seeds migrated
+keys directly in that registry and grants the deposit contract write access.
+The deposit system call takes empty calldata and resets the block counter.
 
-The deposit tests exercise semantic behavior through EELS, including value
-transfer and rollback. No matching deposit runtime, bytecode differential
-coverage, complete gas model or Engine/CL integration is supplied.
+A direct deposit (`0x00`) accepts an unused key and verifies its proof.
+Preregistration (`0x02`) verifies that proof for an unused key and stores the
+40-byte signed message as its pending value. It accepts no ETH, emits no
+request, and uses no funding capacity. Finalization (`0x03`) requires a
+pending key and matches the full stored message without taking a second proof.
+Preregistration calldata packs the validator settings followed by the proof.
+Finalization packs the same settings followed by the little-endian 64-bit
+amount in gwei.
+The funding caller chooses the amount. Both deposit paths mark the key
+occupied through the registry ABI and emit the same tagged deposit request.
+Top-ups (`0x01`) require an occupied key. The funding paths retain the exact
+declared principal and share a limit of 64 requests per block. EL block
+processing must forward the logs in receipt order and reset the counter at
+block end.
+
+The current signed message retains the existing domain-separated Keccak-256
+digest followed by eight zero bytes. Its 40-byte encoding preserves the full
+verifier input. The fixed padding adds no collision resistance.
+
+The integration tests run the semantic deposit handler against both the Python
+registry and its assembled runtime in EELS. They cover value transfer and
+rollback across both contracts. The deposit handler has no matching runtime,
+complete gas model, or Engine/CL integration.
+
+## Draft PQ validator key registry
+
+The [registry draft](src/system_contracts/drafts/validators/pq_registry.py)
+owns the state of each 40-byte key. It stores the full key alongside its
+40-byte value and checks the original key on lookup. Each record uses
+three words from a four-word-aligned base. Authority slots use the fourth
+position in each group. Values zero and one
+represent unused and occupied keys. Other values are pending commitments.
+
+Deployment initializes the system caller as a writer. Only the system
+caller can grant or revoke write access, including its own. All writers
+can set, replace, or clear individual values. Registry consumers own
+admission and pending commitment verification. The registry uses a
+standard Solidity ABI. Its
+[geas runtime, constructor, and build instructions](evm/pq_registry/README.md)
+are tested against the Python reference through EELS. EIP-8483 registration
+continues to queue requests independently.
 
 ## Draft voluntary exits
 
