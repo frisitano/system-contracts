@@ -2,15 +2,18 @@
 
 import json
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 
 import pytest
+from eth_abi.abi import encode
 from ethereum.forks.prague.state_tracker import (
     copy_tx_state,
     get_account,
     get_storage,
     set_account,
     set_account_balance,
+    set_code,
     set_storage,
 )
 from ethereum.forks.prague.vm import interpreter
@@ -20,8 +23,10 @@ from ethereum_types.bytes import Bytes32
 from ethereum_types.numeric import U64, U256, Uint
 
 from system_contracts import Fork
+from system_contracts.bytecode import load_runtime
 from system_contracts.drafts.leanxmss.spec import XmssPubkey, XmssSignature
 from system_contracts.drafts.validators import pq_deposit as pq
+from system_contracts.drafts.validators import pq_registry as registry
 from system_contracts.eels import Contract, installed
 from system_contracts.utils.helpers import SYSTEM_ADDRESS
 
@@ -32,6 +37,8 @@ VECTOR = json.loads(
     (Path(__file__).parent / "fixtures/pq_deposit_vector.json").read_text()
 )
 ADDRESS = Address(bytes.fromhex(VECTOR["contract_address"]))
+REGISTRY_ADDRESS = Address(b"\x67" * 20)
+REGISTRY_RUNTIME = load_runtime("pq_registry")
 CHAIN_ID = U64(VECTOR["chain_id"])
 PRINCIPAL = U256(10**9)
 ZERO_VALUE = U256(0)
@@ -45,27 +52,67 @@ REQUEST = pq.DepositInput(
 )
 
 
-@pytest.fixture
-def deposit_state(monkeypatch):
+@pytest.fixture(params=["python", "bytecode"])
+def deposit_state(monkeypatch, request):
     monkeypatch.setitem(CODE, ADDRESS, b"")
     state = new_state()
     set_account(state, ADDRESS, Account(Uint(1), ZERO_VALUE, EMPTY_CODE_HASH))
     set_storage(
         state, ADDRESS, pq.INHIBITOR_SLOT.to_be_bytes32(), pq.INHIBITOR
     )
-    return state
+    monkeypatch.setitem(CODE, REGISTRY_ADDRESS, REGISTRY_RUNTIME)
+    set_account(
+        state, REGISTRY_ADDRESS, Account(Uint(1), ZERO_VALUE, EMPTY_CODE_HASH)
+    )
+    set_code(state, REGISTRY_ADDRESS, REGISTRY_RUNTIME)
+    registry.initialize_storage(state, REGISTRY_ADDRESS)
+    contracts = {
+        ADDRESS: Contract(
+            partial(pq.execute, registry_address=REGISTRY_ADDRESS), b""
+        )
+    }
+    if request.param == "python":
+        contracts[REGISTRY_ADDRESS] = Contract(
+            registry.execute, REGISTRY_RUNTIME
+        )
+    with installed(Fork.PRAGUE, contracts, verify=False):
+        assert grant_deposit_writer(state, True).error is None
+        yield state
 
 
-def call(state, data=b"", *, caller=USER, value=ZERO_VALUE, block=1):
+def call(
+    state, data=b"", *, caller=USER, value=ZERO_VALUE, block=1, address=ADDRESS
+):
     message = message_for(
         state,
-        Call(ADDRESS, caller, data, value=value, block_number=U256(block)),
+        Call(address, caller, data, value=value, block_number=U256(block)),
     )
     message.block_env.chain_id = CHAIN_ID
-    with installed(
-        Fork.PRAGUE, {ADDRESS: Contract(pq.execute, b"")}, verify=False
-    ):
-        return interpreter.process_message_call(message)
+    return interpreter.process_message_call(message)
+
+
+def grant_deposit_writer(state, enabled):
+    data = registry.SET_AUTHORITY + encode(
+        ("address", "bool"), (ADDRESS, enabled)
+    )
+    return call(state, data, caller=SYSTEM_ADDRESS, address=REGISTRY_ADDRESS)
+
+
+def registry_key(key):
+    return registry.RegistryKey(key.encode(byteorder="little"))
+
+
+def set_registry_value(state, key, value):
+    data = registry.encode_set_value(registry_key(key), value)
+    result = call(state, data, caller=SYSTEM_ADDRESS, address=REGISTRY_ADDRESS)
+    assert result.error is None
+
+
+def get_registry_value(state, key):
+    data = registry.encode_get_value(registry_key(key))
+    result = call(state, data, address=REGISTRY_ADDRESS)
+    assert result.error is None
+    return registry.decode_value(result.return_data)
 
 
 def deposit_data(request=REQUEST):
@@ -99,8 +146,7 @@ def test_deposit_locks_value_and_duplicate_reverts_before_verification(
     )
     expected = pq.DEPOSIT + record.encode(byteorder="little")
     assert result.logs[0].data == expected
-    slot = pq.occupancy_slot(REQUEST.public_key).to_be_bytes32()
-    assert get_storage(state, ADDRESS, slot) == U256(1)
+    assert get_registry_value(state, REQUEST.public_key) == registry.OCCUPIED
     assert get_account(state, ADDRESS).balance == U256(123) + PRINCIPAL
     assert get_account(state, OTHER).balance == U256(10**18) - PRINCIPAL
 
@@ -114,29 +160,19 @@ def test_deposit_locks_value_and_duplicate_reverts_before_verification(
     assert not duplicate.logs
 
 
-def test_system_seeding_marks_only_keys_and_closes_at_activation(
-    deposit_state,
-):
+def test_migrated_keys_are_seeded_in_registry(deposit_state):
     state = deposit_state
     key = REQUEST.public_key
     unseeded = XmssPubkey(key.parameter, key.root)
-    seed_payload = key.encode(byteorder="little")
+    previous_seed = b"\x02" + registry_key(key)
     before = copy_tx_state(state)
-    assert isinstance(call(state, pq.SEED + seed_payload).error, Revert)
-    assert isinstance(call(state).error, Revert)
     assert isinstance(
-        call(
-            state, pq.SEED + seed_payload + b"\0", caller=SYSTEM_ADDRESS
-        ).error,
-        Revert,
+        call(state, previous_seed, caller=SYSTEM_ADDRESS).error, Revert
     )
     assert state == before
-    assert (
-        call(state, pq.SEED + seed_payload * 2, caller=SYSTEM_ADDRESS).error
-        is None
-    )
-    slot = pq.occupancy_slot(key).to_be_bytes32()
-    assert get_storage(state, ADDRESS, slot) == U256(1)
+
+    set_registry_value(state, key, registry.OCCUPIED)
+    assert get_registry_value(state, key) == registry.OCCUPIED
     assert (
         get_storage(state, ADDRESS, pq.INHIBITOR_SLOT.to_be_bytes32())
         == pq.INHIBITOR
@@ -146,16 +182,50 @@ def test_system_seeding_marks_only_keys_and_closes_at_activation(
         state, ADDRESS, pq.INHIBITOR_SLOT.to_be_bytes32()
     ) == U256(0)
     assert isinstance(
-        call(state, pq.SEED + seed_payload, caller=SYSTEM_ADDRESS).error,
-        Revert,
-    )
-    assert isinstance(
         call(state, deposit_data(), value=PRINCIPAL).error, Revert
     )
     assert isinstance(
         call(state, top_up_data(unseeded), value=PRINCIPAL).error, Revert
     )
     assert call(state, top_up_data(key), value=PRINCIPAL).error is None
+
+
+def test_pending_deposit_matches_the_complete_message(deposit_state):
+    state = deposit_state
+    assert call(state, caller=SYSTEM_ADDRESS).error is None
+    key = REQUEST.public_key
+    signed_message = pq.deposit_message(
+        U256(CHAIN_ID),
+        ADDRESS,
+        key,
+        REQUEST.vrf_material,
+        REQUEST.withdrawal_credential,
+        REQUEST.sweep_threshold_gwei,
+    )
+    wrong_tail = registry.RegistryValue(signed_message[:-1] + b"\xff")
+    set_registry_value(state, key, wrong_tail)
+    before = copy_tx_state(state)
+    assert isinstance(
+        call(state, deposit_data(), value=PRINCIPAL).error, Revert
+    )
+    assert isinstance(
+        call(state, top_up_data(key), value=PRINCIPAL).error, Revert
+    )
+    assert state == before
+    set_registry_value(state, key, registry.RegistryValue(signed_message))
+    assert call(state, deposit_data(), value=PRINCIPAL).error is None
+    assert get_registry_value(state, key) == registry.OCCUPIED
+
+
+def test_registry_write_failure_rolls_back_deposit(deposit_state):
+    state = deposit_state
+    assert call(state, caller=SYSTEM_ADDRESS).error is None
+    assert grant_deposit_writer(state, False).error is None
+    before = copy_tx_state(state)
+    result = call(state, deposit_data(), value=PRINCIPAL)
+    assert isinstance(result.error, Revert)
+    assert not result.logs and state == before
+    assert get_registry_value(state, REQUEST.public_key) == registry.UNUSED
 
 
 def test_signature_and_invalid_principal_leave_key_unoccupied(deposit_state):
@@ -178,14 +248,7 @@ def test_signature_and_invalid_principal_leave_key_unoccupied(deposit_state):
             call(state, deposit_data(request), value=value).error, Revert
         )
         assert state == before
-    assert (
-        get_storage(
-            state,
-            ADDRESS,
-            pq.occupancy_slot(REQUEST.public_key).to_be_bytes32(),
-        )
-        == ZERO_VALUE
-    )
+    assert get_registry_value(state, REQUEST.public_key) == registry.UNUSED
 
 
 def test_requests_share_a_block_cap_without_queue_storage(
@@ -238,6 +301,17 @@ def test_log_failure_rolls_back_reservation_and_payment(
 ):
     state = deposit_state
     assert call(state, caller=SYSTEM_ADDRESS).error is None
+    key = REQUEST.public_key
+    message = pq.deposit_message(
+        U256(CHAIN_ID),
+        ADDRESS,
+        key,
+        REQUEST.vrf_material,
+        REQUEST.withdrawal_credential,
+        REQUEST.sweep_threshold_gwei,
+    )
+    pending = registry.RegistryValue(message)
+    set_registry_value(state, key, pending)
     before = copy_tx_state(state)
 
     def fail_log(*args):
@@ -248,6 +322,7 @@ def test_log_failure_rolls_back_reservation_and_payment(
         call(state, deposit_data(), value=PRINCIPAL).error, Revert
     )
     assert state == before
+    assert get_registry_value(state, key) == pending
 
 
 def test_deposit_forwards_opaque_signed_credential(deposit_state, monkeypatch):

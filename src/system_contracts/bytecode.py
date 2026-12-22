@@ -28,6 +28,8 @@ RUNTIME_FILES = {
         *CONTRACT_MODULES,
         "pq_validator_registration",
         "pq_builder_registration",
+        "pq_registry",
+        "pq_registry_initcode",
         "leanxmss",
         "leanxmss_current",
     )

@@ -1,152 +1,161 @@
 """Draft registry for 40-byte post-quantum validator keys.
 
-Raw calldata starts with a one-byte operation:
-- 0x00 reads one key and returns a 40-byte value.
-- 0x01 sets a pending value from a key followed by a 40-byte commitment.
-- 0x02 marks one key occupied, or lets the system seed a packed key list.
-- 0x03 lets the system set permissions from an address and a one-byte flag.
+Calls use canonical Solidity ABI encoding:
+- getValue(bytes) reads one 40-byte key and returns a 40-byte value.
+- setValue(bytes,bytes) sets or replaces the value for a 40-byte key.
+- setAuthority(address,bool) lets the system grant or revoke write access.
 
 Values zero and one are reserved for unused and occupied, encoded big-endian.
-All other values are opaque commitments. The registry does not compute them.
-A deposit authority checks admission and matches a pending commitment before
-marking the key occupied. System batches are idempotent for occupied keys.
-All mutations use the EELS call journal.
+All other values are opaque to the registry. Authorized writers own the
+transition policy. Writing zero clears the record.
+Deployment initializes the system caller as a writer. All mutations use the
+EELS call journal.
 """
 
-from dataclasses import dataclass
 from typing import ClassVar
 
+from eth_abi.abi import decode, encode
+from eth_abi.exceptions import DecodingError
 from ethereum.crypto.hash import keccak256
+from ethereum.forks.prague.state_tracker import TransactionState, set_storage
 from ethereum.forks.prague.vm import Evm
 from ethereum.forks.prague.vm.exceptions import Revert
 from ethereum.state import Address
 from ethereum_types.bytes import FixedBytes
 from ethereum_types.numeric import U256
 
-from ...packed import PackedRecord
 from ...utils.helpers import (
     SYSTEM_ADDRESS,
     read_storage,
     require,
-    require_writable,
     write_storage,
 )
 from ...utils.queue import read_words, write_words
 
-GET_VALUE = b"\x00"
-SET_VALUE = b"\x01"
-SET_OCCUPIED = b"\x02"
-SET_AUTHORITY = b"\x03"
+GET_VALUE = keccak256(b"getValue(bytes)")[:4]
+SET_VALUE = keccak256(b"setValue(bytes,bytes)")[:4]
+SET_AUTHORITY = keccak256(b"setAuthority(address,bool)")[:4]
 ENTRY_DOMAIN = keccak256(b"PQ validator registry entry")
 AUTHORITY_DOMAIN = keccak256(b"PQ validator registry authority")
 
 
-class RegistryBytes(FixedBytes):
-    """Full key or commitment bytes, in wire order."""
+class RegistryKey(FixedBytes):
+    """Full public-key bytes, in wire order."""
 
     LENGTH: ClassVar[int] = 40
 
 
-UNUSED = RegistryBytes(bytes(40))
-OCCUPIED = RegistryBytes(bytes(39) + b"\x01")
+class RegistryValue(FixedBytes):
+    """A 40-byte registry state or pending commitment."""
+
+    LENGTH: ClassVar[int] = 40
 
 
-class WriteFlag(FixedBytes):
-    """One grants write access and zero revokes it."""
-
-    LENGTH: ClassVar[int] = 1
+UNUSED = RegistryValue(bytes(40))
+OCCUPIED = RegistryValue(bytes(39) + b"\x01")
 
 
-@dataclass(frozen=True)
-class SetValueInput(PackedRecord):
-    key: RegistryBytes
-    value: RegistryBytes
-
-
-@dataclass(frozen=True)
-class SetAuthorityInput(PackedRecord):
-    authority: Address
-    enabled: WriteFlag
+def initialize_storage(state: TransactionState, address: Address) -> None:
+    """Model the init code's storage write to the new registry account."""
+    slot = storage_slot(AUTHORITY_DOMAIN, SYSTEM_ADDRESS)
+    set_storage(
+        state,
+        address,
+        slot.to_be_bytes32(),
+        U256.from_be_bytes(SYSTEM_ADDRESS),
+    )
 
 
 def execute(evm: Evm) -> None:
     """Read or mutate the registry under the current caller's permissions."""
     require(evm.message.value == 0, "registry call cannot receive value")
     data = evm.message.data
-    operation, payload = data[:1], data[1:]
+    operation, payload = data[:4], data[4:]
     if operation == GET_VALUE:
-        require(len(payload) == RegistryBytes.LENGTH, "invalid key length")
-        _, evm.output = lookup(evm, RegistryBytes(payload))
-        return
-
-    if operation == SET_VALUE:
-        set_value(evm, SetValueInput.decode(payload, byteorder="big"))
-    elif operation == SET_OCCUPIED:
-        set_occupied(evm, payload)
+        (key,) = decode_abi(("bytes",), payload)
+        assert isinstance(key, bytes)
+        require(len(key) == RegistryKey.LENGTH, "invalid key length")
+        _, found = lookup(evm, RegistryKey(key))
+        evm.output = encode(("bytes",), (found,))
+    elif operation == SET_VALUE:
+        key, value = decode_abi(("bytes", "bytes"), payload)
+        assert isinstance(key, bytes)
+        require(len(key) == RegistryKey.LENGTH, "invalid key length")
+        assert isinstance(value, bytes)
+        require(len(value) == RegistryValue.LENGTH, "invalid value length")
+        set_value(evm, RegistryKey(key), RegistryValue(value))
     elif operation == SET_AUTHORITY:
-        set_authority(evm, SetAuthorityInput.decode(payload, byteorder="big"))
+        authority, enabled = decode_abi(("address", "bool"), payload)
+        assert isinstance(authority, str) and isinstance(enabled, bool)
+        set_authority(evm, Address(bytes.fromhex(authority[2:])), enabled)
     else:
         raise Revert("unknown registry operation")
 
 
-def set_value(evm: Evm, request: SetValueInput) -> None:
-    """Reserve an unused key for one pending commitment."""
+def set_value(evm: Evm, key: RegistryKey, value: RegistryValue) -> None:
+    """Write a value or clear all three record words for a zero value."""
     require_writer(evm)
-    require(request.value not in (UNUSED, OCCUPIED), "reserved registry value")
-    slot, value = lookup(evm, request.key)
-    require(value == UNUSED, "registry entry already set")
-    write_words(evm, slot, request.key + request.value, 3)
+    slot, _ = lookup(evm, key)
+    record = bytes(RegistryKey.LENGTH + RegistryValue.LENGTH)
+    if value != UNUSED:
+        record = key + value
+    write_words(evm, slot, record, 3)
 
 
-def set_occupied(evm: Evm, payload: bytes) -> None:
-    """Occupy one key or seed a system batch."""
-    require_writer(evm)
-    batch = evm.message.caller == SYSTEM_ADDRESS
-    width = RegistryBytes.LENGTH
-    if batch:
-        require(bool(payload) and len(payload) % width == 0, "invalid batch")
-    else:
-        require(len(payload) == width, "invalid key length")
-
-    require_writable(evm)
-    for offset in range(0, len(payload), width):
-        key = RegistryBytes(payload[offset : offset + width])
-        slot, value = lookup(evm, key)
-        if batch and value == OCCUPIED:
-            continue
-        require(value != OCCUPIED, "key already occupied")
-        write_words(evm, slot, key + OCCUPIED, 3)
-
-
-def set_authority(evm: Evm, request: SetAuthorityInput) -> None:
+def set_authority(evm: Evm, authority: Address, enabled: bool) -> None:
     """Set or revoke an address's write access."""
     require(evm.message.caller == SYSTEM_ADDRESS, "system caller required")
+    slot = storage_slot(AUTHORITY_DOMAIN, authority)
+    value = U256.from_be_bytes(authority) if enabled else U256(0)
+    write_storage(evm, slot, value)
+
+
+def encode_get_value(key: RegistryKey) -> bytes:
+    return GET_VALUE + encode(("bytes",), (key,))
+
+
+def encode_set_value(key: RegistryKey, value: RegistryValue) -> bytes:
+    return SET_VALUE + encode(("bytes", "bytes"), (key, value))
+
+
+def decode_value(data: bytes) -> RegistryValue:
+    (value,) = decode_abi(("bytes",), data)
+    assert isinstance(value, bytes)
     require(
-        request.authority not in (SYSTEM_ADDRESS, Address(bytes(20))),
-        "invalid registry authority",
+        len(value) == RegistryValue.LENGTH, "invalid registry return width"
     )
-    enabled = U256.from_be_bytes(request.enabled)
-    require(enabled <= U256(1), "invalid writer flag")
-    write_storage(
-        evm, storage_slot(AUTHORITY_DOMAIN, request.authority), enabled
-    )
+    return RegistryValue(value)
 
 
-def lookup(evm: Evm, key: RegistryBytes) -> tuple[U256, RegistryBytes]:
+def decode_abi(types: tuple[str, ...], payload: bytes) -> tuple[object, ...]:
+    """Accept exactly the canonical encoding for these argument types."""
+    try:
+        arguments = decode(types, payload)
+    except (DecodingError, OverflowError) as exc:
+        raise Revert("invalid registry ABI data") from exc
+    require(encode(types, arguments) == payload, "noncanonical registry ABI")
+    return arguments
+
+
+def lookup(evm: Evm, key: RegistryKey) -> tuple[U256, RegistryValue]:
     slot = storage_slot(ENTRY_DOMAIN, key)
-    width = RegistryBytes.LENGTH
-    record = read_words(evm, slot, 3, 2 * width)
-    value = RegistryBytes(record[width:])
+    record = read_words(
+        evm, slot, 3, RegistryKey.LENGTH + RegistryValue.LENGTH
+    )
+    value = RegistryValue(record[RegistryKey.LENGTH :])
     if value != UNUSED:
-        require(record[:width] == key, "registry key slot conflict")
+        require(
+            record[: RegistryKey.LENGTH] == key, "registry key slot conflict"
+        )
     return slot, value
 
 
 def require_writer(evm: Evm) -> None:
     caller = evm.message.caller
     slot = storage_slot(AUTHORITY_DOMAIN, caller)
+    # Writer calls have nonzero callers, so an empty slot cannot match.
     require(
-        caller == SYSTEM_ADDRESS or read_storage(evm, slot) == U256(1),
+        read_storage(evm, slot) == U256.from_be_bytes(caller),
         "unauthorized caller",
     )
 
