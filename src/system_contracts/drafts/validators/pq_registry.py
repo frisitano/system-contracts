@@ -37,6 +37,8 @@ SET_VALUE = keccak256(b"setValue(bytes,bytes)")[:4]
 SET_AUTHORITY = keccak256(b"setAuthority(address,bool)")[:4]
 ENTRY_DOMAIN = keccak256(b"PQ validator registry entry")
 AUTHORITY_DOMAIN = keccak256(b"PQ validator registry authority")
+# The low two bits select a word within a four-slot group.
+SLOT_TAG_MASK = U256(3)
 
 
 class RegistryKey(FixedBytes):
@@ -57,7 +59,7 @@ OCCUPIED = RegistryValue(bytes(39) + b"\x01")
 
 def initialize_storage(state: TransactionState, address: Address) -> None:
     """Model the init code's storage write to the new registry account."""
-    slot = storage_slot(AUTHORITY_DOMAIN, SYSTEM_ADDRESS)
+    slot = authority_slot(SYSTEM_ADDRESS)
     set_storage(
         state,
         address,
@@ -105,7 +107,7 @@ def set_value(evm: Evm, key: RegistryKey, value: RegistryValue) -> None:
 def set_authority(evm: Evm, authority: Address, enabled: bool) -> None:
     """Set or revoke an address's write access."""
     require(evm.message.caller == SYSTEM_ADDRESS, "system caller required")
-    slot = storage_slot(AUTHORITY_DOMAIN, authority)
+    slot = authority_slot(authority)
     value = U256.from_be_bytes(authority) if enabled else U256(0)
     write_storage(evm, slot, value)
 
@@ -138,7 +140,7 @@ def decode_abi(types: tuple[str, ...], payload: bytes) -> tuple[object, ...]:
 
 
 def lookup(evm: Evm, key: RegistryKey) -> tuple[U256, RegistryValue]:
-    slot = storage_slot(ENTRY_DOMAIN, key)
+    slot = entry_slot(key)
     record = read_words(
         evm, slot, 3, RegistryKey.LENGTH + RegistryValue.LENGTH
     )
@@ -152,7 +154,7 @@ def lookup(evm: Evm, key: RegistryKey) -> tuple[U256, RegistryValue]:
 
 def require_writer(evm: Evm) -> None:
     caller = evm.message.caller
-    slot = storage_slot(AUTHORITY_DOMAIN, caller)
+    slot = authority_slot(caller)
     # Writer calls have nonzero callers, so an empty slot cannot match.
     require(
         read_storage(evm, slot) == U256.from_be_bytes(caller),
@@ -160,5 +162,13 @@ def require_writer(evm: Evm) -> None:
     )
 
 
-def storage_slot(domain: bytes, key: bytes) -> U256:
-    return U256.from_be_bytes(keccak256(domain + key))
+def entry_slot(key: RegistryKey) -> U256:
+    """Derive the four-word-aligned base of a three-word record."""
+    slot = U256.from_be_bytes(keccak256(ENTRY_DOMAIN + key))
+    return slot & ~SLOT_TAG_MASK
+
+
+def authority_slot(address: Address) -> U256:
+    """Derive an authority slot in the fourth position of a group."""
+    slot = U256.from_be_bytes(keccak256(AUTHORITY_DOMAIN + address))
+    return slot | SLOT_TAG_MASK

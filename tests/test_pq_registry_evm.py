@@ -46,7 +46,8 @@ def test_registry_initcode_and_runtime(monkeypatch):
     assert state == before
     assert interpreter.process_create_message(creation).error is None
     assert get_code(state, get_account(state, ADDRESS).code_hash) == RUNTIME
-    slot = pq.storage_slot(pq.AUTHORITY_DOMAIN, SYSTEM_ADDRESS)
+    slot = pq.authority_slot(SYSTEM_ADDRESS)
+    assert slot % U256(4) == U256(3)
     assert get_storage(state, ADDRESS, slot.to_be_bytes32()) == (
         U256.from_be_bytes(SYSTEM_ADDRESS)
     )
@@ -98,7 +99,8 @@ def test_registry_initcode_and_runtime(monkeypatch):
 
         # Put a different full key at the requested key's slot.
         storage = Storage(state, Call(ADDRESS, USER))
-        conflict_slot = pq.storage_slot(pq.ENTRY_DOMAIN, other)
+        conflict_slot = pq.entry_slot(pq.RegistryKey(other))
+        assert conflict_slot % U256(4) == U256(0)
         record = (key + pq.OCCUPIED).ljust(96, b"\0")
         for index in range(3):
             chunk = record[index * 32 : (index + 1) * 32]
@@ -121,7 +123,7 @@ def test_registry_initcode_and_runtime(monkeypatch):
         assert run(read).output == encode(("bytes",), (commitment,))
         assert run(clear).error is None
         assert run(read).output == encode(("bytes",), (pq.UNUSED,))
-        base = pq.storage_slot(pq.ENTRY_DOMAIN, key)
+        base = pq.entry_slot(pq.RegistryKey(key))
         for index in range(3):
             assert storage.sload(base.wrapping_add(U256(index))) == 0
         assert run(clear).error is None

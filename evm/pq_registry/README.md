@@ -23,15 +23,20 @@ storage write in a static call exceptionally halts.
 occupied. Writers can replace or clear either state. Consumers decide
 which transitions are valid. Each populated entry stores
 `key || value`, padded at the end to three consecutive 32-byte storage words.
-Its base is `keccak256(keccak256("PQ validator registry entry") || key)`.
-A nonzero entry's stored key must match all 40 requested bytes. A base-slot
-conflict reverts the call. Key records use consecutive slots and rely on the
-hashed storage layout for separation from other record ranges.
+Its base is `keccak256(ENTRY_DOMAIN || key) & ~uint256(3)`. An entry uses
+the first three slots of a four-slot group, and an authority can use only the
+fourth slot. This makes entry ranges with distinct bases disjoint. If a
+nonzero entry occupies the requested base, all 40 stored key bytes must
+match. A same-base conflict reverts the call.
 
-Each authority uses the slot
-`keccak256(keccak256("PQ validator registry authority") || address)`,
-where the address is 20 bytes. A grant stores the raw address and a
-revocation writes zero. Writer calls assume a nonzero caller.
+An authority uses `keccak256(AUTHORITY_DOMAIN || address) | 3`, where the
+address is 20 bytes. A grant stores the raw address and a revocation writes
+zero. Writer calls assume a nonzero caller.
+
+`ENTRY_DOMAIN` and `AUTHORITY_DOMAIN` are the Keccak-256 hashes of
+`"PQ validator registry entry"` and `"PQ validator registry authority"`,
+respectively. The slot layout relies on the EVM storage model. Alignment
+does not change Ethereum's underlying trie hash assumptions.
 
 ## Build and test
 

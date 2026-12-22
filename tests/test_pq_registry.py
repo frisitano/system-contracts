@@ -67,7 +67,7 @@ def test_registry_permissions_upserts_and_clearing(monkeypatch):
     assert grant(USER, True).error is None
     assert grant(OTHER, True).error is None
 
-    writer_slot = pq.storage_slot(pq.AUTHORITY_DOMAIN, OTHER)
+    writer_slot = pq.authority_slot(OTHER)
     assert get_storage(state, ADDRESS, writer_slot.to_be_bytes32()) == (
         U256.from_be_bytes(OTHER)
     )
@@ -78,22 +78,22 @@ def test_registry_permissions_upserts_and_clearing(monkeypatch):
     assert get_value(key) == pq.OCCUPIED
     assert set_value(key, commitment).error is None
 
-    original_slot = pq.storage_slot
+    original_slot = pq.entry_slot
 
-    def conflicting_slot(domain, payload):
-        if domain == pq.ENTRY_DOMAIN and payload == other_key:
-            return original_slot(domain, key)
-        return original_slot(domain, payload)
+    def conflicting_slot(public_key):
+        if public_key == other_key:
+            return original_slot(pq.RegistryKey(key))
+        return original_slot(public_key)
 
     with monkeypatch.context() as patch:
-        patch.setattr(pq, "storage_slot", conflicting_slot)
+        patch.setattr(pq, "entry_slot", conflicting_slot)
         before = copy_tx_state(state)
         assert isinstance(set_value(other_key, pq.UNUSED).error, Revert)
         assert state == before
 
     assert set_value(key, pq.UNUSED).error is None
     assert get_value(key) == pq.UNUSED
-    base = pq.storage_slot(pq.ENTRY_DOMAIN, key)
+    base = pq.entry_slot(pq.RegistryKey(key))
     for offset in range(3):
         slot = base.wrapping_add(U256(offset)).to_be_bytes32()
         assert get_storage(state, ADDRESS, slot) == U256(0)

@@ -4,13 +4,13 @@
   "contracts": {
     "pq_registry": {
       "source": "evm/pq_registry/asm/main.eas",
-      "source_sha256": "3299a6ee6a7b4ecffc316192e37a86ee0debd53bfa3a00ae1462bb2af85b0950",
-      "sha256": "6d55f4e8bac9fdad5b7b6f689907346a2d6613a972b16a6f44f3425f083d32f1"
+      "source_sha256": "fb25cca33a351b61d89a4b2b0d938f86124db200366d0ccd3f6d3b48a91f23f1",
+      "sha256": "e5252dc76145ad8a6cf345face1ad0a68011309dea8041a878d0af1c56333872"
     },
     "pq_registry_initcode": {
       "source": "evm/pq_registry/asm/ctor.eas",
-      "source_sha256": "dc4854241b457b28d16aa57bef3cbc21481dce83b866209b877dad9eee32a480",
-      "sha256": "0908861abecea211f8023d3334ae6d0b228cccae2005523b0f6c966311f77de6"
+      "source_sha256": "f801f5eff685154d260b55b519b2b215e109c72cfb998db42182e07f548faac9",
+      "sha256": "40d45225c50ef76d67f385b9ba8e440f21a48973593c0adde5feeda0824ec4af"
     }
   }
 }

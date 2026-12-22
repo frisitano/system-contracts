@@ -115,7 +115,9 @@ complete gas model, or Engine/CL integration.
 
 The [registry draft](src/system_contracts/drafts/validators/pq_registry.py)
 owns the state of each 40-byte key. It stores the full key alongside its
-40-byte value and checks the original key on lookup. Values zero and one
+40-byte value and checks the original key on lookup. Each record uses
+three words from a four-word-aligned base. Authority slots use the fourth
+position in each group. Values zero and one
 represent unused and occupied keys. Other values are pending commitments.
 
 Deployment initializes the system caller as a writer. Only the system
