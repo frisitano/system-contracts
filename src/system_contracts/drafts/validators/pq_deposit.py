@@ -1,22 +1,25 @@
 """Draft PQ validator deposit and top-up contract.
 
-Public calldata starts with a one-byte selector: 0x00 for a deposit or
-0x01 for a top-up.
-Both declare principal in gwei and require an exact wei payment. Accepted
-principal stays in the contract.
+Public calldata starts with a one-byte selector: 0x00 for a direct deposit,
+0x01 for a top-up, 0x02 for preregistration, or 0x03 for finalization.
+Funding calls declare principal in gwei and require an exact wei payment.
+Accepted principal stays in the contract.
 The predeploy must initialize slot 0 to INHIBITOR and bind a deployed key
 registry address. An empty system call enables admission and resets the
 request counter at block end. The system caller seeds migrated keys in
 the registry and authorizes this contract to write before enabling admission.
-Each accepted public call emits one tagged DepositRequest or TopUpRequest
-log. A shared counter caps the two paths at 64 requests per block. EL block
+Each accepted funding call emits one tagged DepositRequest or TopUpRequest
+log. A shared counter caps funding at 64 requests per block. EL block
 processing must forward every request log in receipt order in that block.
 All packed calldata and request integers are little-endian.
 
-An initial deposit accepts an unused key or a pending value matching its
-full signed message. It marks the key occupied in the registry before
-emitting its request. Top-ups require an occupied key. Consensus owns
-credential validity, validator creation and balance updates.
+A direct deposit requires an unused key and a valid proof. Preregistration
+verifies the proof and stores the full signed message as a pending value.
+It accepts no ETH and emits no request. Finalization matches the full pending
+value and funds the deposit without a second proof. Both funding paths for
+new keys mark them occupied and emit the same DepositRequest. Top-ups require
+an occupied key. Consensus owns credential validity, validator creation and
+balance updates.
 """
 
 from dataclasses import dataclass
@@ -48,6 +51,8 @@ from . import pq_registry
 
 DEPOSIT = b"\x00"
 TOP_UP = b"\x01"
+PREREGISTER = b"\x02"
+FINALIZE_PREREGISTRATION = b"\x03"
 INHIBITOR_SLOT = U256(0)
 BLOCK_REQUEST_COUNT_SLOT = U256(1)
 MAX_REQUESTS_PER_BLOCK = 64
@@ -62,21 +67,31 @@ class VrfMaterial(FixedBytes):
 
 
 @dataclass(frozen=True)
-class DepositInput(PackedRecord):
+class ValidatorSettings(PackedRecord):
     public_key: XmssPubkey
     vrf_material: VrfMaterial
     withdrawal_credential: Bytes32
     sweep_threshold_gwei: U64
+
+
+@dataclass(frozen=True)
+class DepositInput(ValidatorSettings):
     amount_gwei: U64
     signature: XmssSignature
 
 
 @dataclass(frozen=True)
-class DepositRequest(PackedRecord):
-    public_key: XmssPubkey
-    vrf_material: VrfMaterial
-    withdrawal_credential: Bytes32
-    sweep_threshold_gwei: U64
+class PreregisterInput(ValidatorSettings):
+    signature: XmssSignature
+
+
+@dataclass(frozen=True)
+class FinalizePreregistrationInput(ValidatorSettings):
+    amount_gwei: U64
+
+
+@dataclass(frozen=True)
+class DepositRequest(ValidatorSettings):
     amount_gwei: U64
 
 
@@ -113,72 +128,129 @@ def execute(evm: Evm, *, registry_address: Address) -> None:
             registry_address,
             DepositInput.decode(payload, byteorder="little"),
         )
-    else:
-        require(selector == TOP_UP, "unknown public selector")
+    elif selector == TOP_UP:
         top_up(
             evm,
             registry_address,
             TopUpInput.decode(payload, byteorder="little"),
+        )
+    elif selector == PREREGISTER:
+        preregister(
+            evm,
+            registry_address,
+            PreregisterInput.decode(payload, byteorder="little"),
+        )
+    else:
+        require(
+            selector == FINALIZE_PREREGISTRATION, "unknown public selector"
+        )
+        finalize_preregistration(
+            evm,
+            registry_address,
+            FinalizePreregistrationInput.decode(payload, byteorder="little"),
         )
 
 
 def deposit(
     evm: Evm, registry_address: Address, request: DepositInput
 ) -> None:
-    """Admit a new key and emit its deposit request."""
-    key = pq_registry.RegistryKey(
-        request.public_key.encode(byteorder="little")
-    )
-    value = read_registry_value(evm, registry_address, key)
-    require(value != pq_registry.OCCUPIED, "public key already registered")
-    check_payment(evm.message.value, request.amount_gwei)
-    message = deposit_message(
-        U256(evm.message.block_env.chain_id),
-        evm.message.current_target,
-        request.public_key,
-        request.vrf_material,
-        request.withdrawal_credential,
-        request.sweep_threshold_gwei,
-    )
+    """Admit a new key with a valid proof and payment."""
+    check_funding(evm, request.amount_gwei)
+    key = registry_key(request.public_key)
     require(
-        value in (pq_registry.UNUSED, pq_registry.RegistryValue(message)),
-        "pending deposit message mismatch",
+        read_registry_value(evm, registry_address, key) == pq_registry.UNUSED,
+        "public key already registered",
+    )
+    message = signed_message(evm, request)
+    require(
+        request.public_key.verify(message, request.signature),
+        "invalid deposit signature",
+    )
+    fund_deposit(evm, registry_address, key, request, request.amount_gwei)
+
+
+def preregister(
+    evm: Evm, registry_address: Address, request: PreregisterInput
+) -> None:
+    """Authorize settings and reserve an unused key without funding."""
+    require(evm.message.value == 0, "preregistration cannot receive value")
+    key = registry_key(request.public_key)
+    require(
+        read_registry_value(evm, registry_address, key) == pq_registry.UNUSED,
+        "public key already registered",
+    )
+    message = signed_message(evm, request)
+    commitment = pq_registry.RegistryValue(message)
+    require(
+        commitment not in (pq_registry.UNUSED, pq_registry.OCCUPIED),
+        "reserved preregistration commitment",
     )
     require(
         request.public_key.verify(message, request.signature),
         "invalid deposit signature",
     )
+    write_registry_value(evm, registry_address, key, commitment)
 
+
+def finalize_preregistration(
+    evm: Evm, registry_address: Address, request: FinalizePreregistrationInput
+) -> None:
+    """Fund a pending key using the settings authorized at preregistration."""
+    check_funding(evm, request.amount_gwei)
+    key = registry_key(request.public_key)
+    pending = read_registry_value(evm, registry_address, key)
+    require(
+        pending not in (pq_registry.UNUSED, pq_registry.OCCUPIED),
+        "public key has no pending preregistration",
+    )
+    require(
+        pending == pq_registry.RegistryValue(signed_message(evm, request)),
+        "pending deposit message mismatch",
+    )
+    fund_deposit(evm, registry_address, key, request, request.amount_gwei)
+
+
+def fund_deposit(
+    evm: Evm,
+    registry_address: Address,
+    key: pq_registry.RegistryKey,
+    settings: ValidatorSettings,
+    amount_gwei: U64,
+) -> None:
+    """Occupy the key and emit the same request for either deposit path."""
     record = DepositRequest(
-        request.public_key,
-        request.vrf_material,
-        request.withdrawal_credential,
-        request.sweep_threshold_gwei,
-        request.amount_gwei,
+        settings.public_key,
+        settings.vrf_material,
+        settings.withdrawal_credential,
+        settings.sweep_threshold_gwei,
+        amount_gwei,
     )
-    output = call_registry(
-        evm,
-        registry_address,
-        pq_registry.encode_set_value(key, pq_registry.OCCUPIED),
-        static=False,
-    )
-    require(not output, "registry write returned unexpected data")
+    write_registry_value(evm, registry_address, key, pq_registry.OCCUPIED)
     emit_request(evm, DEPOSIT + record.encode(byteorder="little"))
 
 
 def top_up(evm: Evm, registry_address: Address, request: TopUpInput) -> None:
     """Add funds only for an occupied key."""
-    key = pq_registry.RegistryKey(
-        request.public_key.encode(byteorder="little")
-    )
+    check_funding(evm, request.amount_gwei)
+    key = registry_key(request.public_key)
     require(
         read_registry_value(evm, registry_address, key)
         == pq_registry.OCCUPIED,
         "public key is not registered",
     )
-    check_payment(evm.message.value, request.amount_gwei)
     record = TopUpRequest(request.public_key, request.amount_gwei)
     emit_request(evm, TOP_UP + record.encode(byteorder="little"))
+
+
+def signed_message(evm: Evm, settings: ValidatorSettings) -> XmssMessage:
+    return deposit_message(
+        U256(evm.message.block_env.chain_id),
+        evm.message.current_target,
+        settings.public_key,
+        settings.vrf_material,
+        settings.withdrawal_credential,
+        settings.sweep_threshold_gwei,
+    )
 
 
 def deposit_message(
@@ -204,12 +276,27 @@ def deposit_message(
     )
 
 
+def registry_key(key: XmssPubkey) -> pq_registry.RegistryKey:
+    return pq_registry.RegistryKey(key.encode(byteorder="little"))
+
+
 def read_registry_value(
     evm: Evm, registry_address: Address, key: pq_registry.RegistryKey
 ) -> pq_registry.RegistryValue:
     data = pq_registry.encode_get_value(key)
     output = call_registry(evm, registry_address, data, static=True)
     return pq_registry.decode_value(output)
+
+
+def write_registry_value(
+    evm: Evm,
+    registry_address: Address,
+    key: pq_registry.RegistryKey,
+    value: pq_registry.RegistryValue,
+) -> None:
+    data = pq_registry.encode_set_value(key, value)
+    output = call_registry(evm, registry_address, data, static=False)
+    require(not output, "registry write returned unexpected data")
 
 
 def call_registry(
@@ -248,17 +335,21 @@ def call_registry(
     return evm.return_data
 
 
-def check_payment(value: U256, amount_gwei: U64) -> None:
-    """Check the declared whole-gwei principal against attached wei."""
+def check_funding(evm: Evm, amount_gwei: U64) -> None:
+    """Check principal and block capacity before accepting funds."""
     require(amount_gwei > U64(0), "deposit amount must be positive")
-    require(value == U256(amount_gwei) * WEI_PER_GWEI, "payment mismatch")
+    require(
+        evm.message.value == U256(amount_gwei) * WEI_PER_GWEI,
+        "payment mismatch",
+    )
+    count = read_storage(evm, BLOCK_REQUEST_COUNT_SLOT)
+    require(
+        count < U256(MAX_REQUESTS_PER_BLOCK), "block request limit reached"
+    )
 
 
 def emit_request(evm: Evm, payload: bytes) -> None:
     """Count successful admissions and emit their request in the same frame."""
     count = read_storage(evm, BLOCK_REQUEST_COUNT_SLOT)
-    require(
-        count < U256(MAX_REQUESTS_PER_BLOCK), "block request limit reached"
-    )
-    write_storage(evm, BLOCK_REQUEST_COUNT_SLOT, count + U256(1))
+    write_storage(evm, BLOCK_REQUEST_COUNT_SLOT, count.wrapping_add(U256(1)))
     emit_log(evm, payload)

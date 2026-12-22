@@ -87,12 +87,20 @@ registry address. Before enabling deposits, the system caller seeds migrated
 keys directly in that registry and grants the deposit contract write access.
 The deposit system call takes empty calldata and resets the block counter.
 
-A deposit accepts an unused key or a pending value equal to the complete
-40-byte signed deposit message. It verifies the signature, writes the occupied
-value through the registry ABI, and emits a tagged request in the same call.
-Top-ups require an occupied key. Both paths retain the exact declared
-principal and share a limit of 64 requests per block. EL block processing
-must forward the logs in receipt order and reset the counter at block end.
+A direct deposit (`0x00`) accepts an unused key and verifies its proof.
+Preregistration (`0x02`) verifies that proof for an unused key and stores the
+40-byte signed message as its pending value. It accepts no ETH, emits no
+request, and uses no funding capacity. Finalization (`0x03`) requires a
+pending key and matches the full stored message without taking a second proof.
+Preregistration calldata packs the validator settings followed by the proof.
+Finalization packs the same settings followed by the little-endian 64-bit
+amount in gwei.
+The funding caller chooses the amount. Both deposit paths mark the key
+occupied through the registry ABI and emit the same tagged deposit request.
+Top-ups (`0x01`) require an occupied key. The funding paths retain the exact
+declared principal and share a limit of 64 requests per block. EL block
+processing must forward the logs in receipt order and reset the counter at
+block end.
 
 The current signed message retains the existing domain-separated Keccak-256
 digest followed by eight zero bytes. Its 40-byte encoding preserves the full

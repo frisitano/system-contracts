@@ -119,6 +119,28 @@ def deposit_data(request=REQUEST):
     return pq.DEPOSIT + request.encode(byteorder="little")
 
 
+def preregister_data(request=REQUEST):
+    record = pq.PreregisterInput(
+        request.public_key,
+        request.vrf_material,
+        request.withdrawal_credential,
+        request.sweep_threshold_gwei,
+        request.signature,
+    )
+    return pq.PREREGISTER + record.encode(byteorder="little")
+
+
+def finalize_data(request=REQUEST):
+    record = pq.FinalizePreregistrationInput(
+        request.public_key,
+        request.vrf_material,
+        request.withdrawal_credential,
+        request.sweep_threshold_gwei,
+        request.amount_gwei,
+    )
+    return pq.FINALIZE_PREREGISTRATION + record.encode(byteorder="little")
+
+
 def top_up_data(key):
     return pq.TOP_UP + pq.TopUpInput(key, U64(1)).encode(byteorder="little")
 
@@ -190,11 +212,36 @@ def test_migrated_keys_are_seeded_in_registry(deposit_state):
     assert call(state, top_up_data(key), value=PRINCIPAL).error is None
 
 
-def test_pending_deposit_matches_the_complete_message(deposit_state):
+def test_preregistration_and_finalization(deposit_state, monkeypatch):
     state = deposit_state
-    assert call(state, caller=SYSTEM_ADDRESS).error is None
     key = REQUEST.public_key
-    signed_message = pq.deposit_message(
+    assert isinstance(call(state, preregister_data()).error, Revert)
+    assert call(state, caller=SYSTEM_ADDRESS).error is None
+
+    before = copy_tx_state(state)
+    invalid_proof = replace(
+        REQUEST, sweep_threshold_gwei=REQUEST.sweep_threshold_gwei + U64(1)
+    )
+    for data, value in (
+        (finalize_data(), PRINCIPAL),
+        (preregister_data(), PRINCIPAL),
+        (preregister_data(invalid_proof), ZERO_VALUE),
+        (preregister_data() + b"\0", ZERO_VALUE),
+    ):
+        assert isinstance(call(state, data, value=value).error, Revert)
+        assert state == before
+
+    pending = call(state, preregister_data())
+    assert pending.error is None and not pending.logs
+    assert pending.return_data == b""
+    assert get_account(state, ADDRESS).balance == ZERO_VALUE
+    assert (
+        get_storage(
+            state, ADDRESS, pq.BLOCK_REQUEST_COUNT_SLOT.to_be_bytes32()
+        )
+        == ZERO_VALUE
+    )
+    message = pq.deposit_message(
         U256(CHAIN_ID),
         ADDRESS,
         key,
@@ -202,19 +249,86 @@ def test_pending_deposit_matches_the_complete_message(deposit_state):
         REQUEST.withdrawal_credential,
         REQUEST.sweep_threshold_gwei,
     )
-    wrong_tail = registry.RegistryValue(signed_message[:-1] + b"\xff")
+    assert get_registry_value(state, key) == message
+
+    def unexpected_verification(*args):
+        pytest.fail("finalization or a duplicate reached proof verification")
+
+    monkeypatch.setattr(XmssPubkey, "verify", unexpected_verification)
+    before = copy_tx_state(state)
+    for data, value in (
+        (preregister_data(), ZERO_VALUE),
+        (deposit_data(), PRINCIPAL),
+        (top_up_data(key), PRINCIPAL),
+        (finalize_data(invalid_proof), PRINCIPAL),
+        (finalize_data(), ZERO_VALUE),
+        (finalize_data() + b"\0", PRINCIPAL),
+    ):
+        assert isinstance(call(state, data, value=value).error, Revert)
+        assert state == before
+
+    wrong_tail = registry.RegistryValue(message[:-1] + b"\xff")
     set_registry_value(state, key, wrong_tail)
     before = copy_tx_state(state)
     assert isinstance(
-        call(state, deposit_data(), value=PRINCIPAL).error, Revert
-    )
-    assert isinstance(
-        call(state, top_up_data(key), value=PRINCIPAL).error, Revert
+        call(state, finalize_data(), value=PRINCIPAL).error, Revert
     )
     assert state == before
-    set_registry_value(state, key, registry.RegistryValue(signed_message))
-    assert call(state, deposit_data(), value=PRINCIPAL).error is None
+    set_registry_value(state, key, registry.RegistryValue(message))
+
+    funded = replace(REQUEST, amount_gwei=U64(2))
+    value = PRINCIPAL * U256(2)
+    result = call(state, finalize_data(funded), caller=OTHER, value=value)
+    assert result.error is None and len(result.logs) == 1
+    expected = pq.DepositRequest(
+        funded.public_key,
+        funded.vrf_material,
+        funded.withdrawal_credential,
+        funded.sweep_threshold_gwei,
+        funded.amount_gwei,
+    )
+    assert result.logs[0].data == pq.DEPOSIT + expected.encode(
+        byteorder="little"
+    )
+    assert get_account(state, ADDRESS).balance == value
     assert get_registry_value(state, key) == registry.OCCUPIED
+    assert isinstance(
+        call(state, finalize_data(), value=PRINCIPAL).error, Revert
+    )
+
+
+def test_preregistration_does_not_consume_funding_capacity(deposit_state):
+    state = deposit_state
+    assert call(state, caller=SYSTEM_ADDRESS).error is None
+    count_slot = pq.BLOCK_REQUEST_COUNT_SLOT.to_be_bytes32()
+    set_storage(state, ADDRESS, count_slot, U256(pq.MAX_REQUESTS_PER_BLOCK))
+    result = call(state, preregister_data())
+    assert result.error is None and not result.logs
+    assert get_storage(state, ADDRESS, count_slot) == U256(
+        pq.MAX_REQUESTS_PER_BLOCK
+    )
+
+    before = copy_tx_state(state)
+    assert isinstance(
+        call(state, finalize_data(), value=PRINCIPAL).error, Revert
+    )
+    assert state == before
+    assert call(state, caller=SYSTEM_ADDRESS).error is None
+    assert call(state, finalize_data(), value=PRINCIPAL).error is None
+
+
+@pytest.mark.parametrize("reserved", [registry.UNUSED, registry.OCCUPIED])
+def test_preregistration_rejects_reserved_values(
+    deposit_state, monkeypatch, reserved
+):
+    state = deposit_state
+    assert call(state, caller=SYSTEM_ADDRESS).error is None
+    monkeypatch.setattr(pq, "signed_message", lambda *_: reserved)
+    before = copy_tx_state(state)
+    result = call(state, preregister_data())
+    assert isinstance(result.error, Revert)
+    assert result.error.args == ("reserved preregistration commitment",)
+    assert state == before
 
 
 def test_registry_write_failure_rolls_back_deposit(deposit_state):
@@ -302,16 +416,8 @@ def test_log_failure_rolls_back_reservation_and_payment(
     state = deposit_state
     assert call(state, caller=SYSTEM_ADDRESS).error is None
     key = REQUEST.public_key
-    message = pq.deposit_message(
-        U256(CHAIN_ID),
-        ADDRESS,
-        key,
-        REQUEST.vrf_material,
-        REQUEST.withdrawal_credential,
-        REQUEST.sweep_threshold_gwei,
-    )
-    pending = registry.RegistryValue(message)
-    set_registry_value(state, key, pending)
+    assert call(state, preregister_data()).error is None
+    pending = get_registry_value(state, key)
     before = copy_tx_state(state)
 
     def fail_log(*args):
@@ -319,7 +425,7 @@ def test_log_failure_rolls_back_reservation_and_payment(
 
     monkeypatch.setattr(pq, "emit_log", fail_log)
     assert isinstance(
-        call(state, deposit_data(), value=PRINCIPAL).error, Revert
+        call(state, finalize_data(), value=PRINCIPAL).error, Revert
     )
     assert state == before
     assert get_registry_value(state, key) == pending
