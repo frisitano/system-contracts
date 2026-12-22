@@ -308,7 +308,10 @@ def call_registry(
     semantic deposit handler does not meter CALL overhead or EIP-150.
     """
     state = evm.message.tx_env.state
-    code = get_code(state, get_account(state, address).code_hash)
+    code = get_code(
+        state,
+        get_account(state, address).code_hash,  # pyright: ignore[reportAny]
+    )
     require(bool(code), "key registry is not deployed")
 
     # The semantic handler uses memory as scratch for the ABI call input.
